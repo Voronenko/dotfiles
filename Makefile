@@ -30,7 +30,11 @@ swiss-aws:  install-aws-key-importer install-aws-myaws
 swiss-db: install-db-postgres-pgcli install-db-mysql-mycli
 	@echo clients installed
 
-swiss-upgrade: upgrade-kitty-terminal upgrade-nvm
+swiss-upgrade: upgrade-kitty-terminal upgrade-nvm upgrade-pre-commit
+
+swiss-pipx: install-pipx install-pipx-pgcli install-pipx-poetry install-pipx-papermill install-pipx-autorandr install-pipx-glances install-pipx-pre-commit install-pipx-nbdime install-pipx-nbstripout install-pipx-nitrokeyapp install-pipx-open-webui install-pipx-pynitrokey install-pipx-uv install-pipx-adr install-pipx-pandoc-mermaid-filter install-pipx-pandoc-plantuml-filter install-pipx-pipenv install-pipx-detect-secrets install-pipx-yamllint install-pipx-ansible-lint install-pipx-virtualenv install-pipx-toggl install-pipx-dotenv install-pipx-s-tui install-pipx-ntfy install-pipx-cfn-flip install-pipx-pygments install-ai-hf install-git-machete install-devops-cartography install-gnome-extensions-manager install-borg-ui-vorta install-borg-borgmatic install-db-mysql-mycli install-db-cli-clickhouse
+	pipx upgrade-all
+	@echo pipx apps ok
 
 # ZSH
 zsh-fix-oh-my-zsh:
@@ -634,6 +638,10 @@ install-nvm-fnm:
 
 upgrade-nvm:
 	cd ~/.nvm && git fetch --tags origin && git checkout "$$(git describe --tags "$$(git rev-list --tags --max-count=1)")"
+
+upgrade-pre-commit:
+	pipx upgrade pre-commit || pipx install pre-commit
+	pre-commit clean
 # /DOCKER TOOLS
 
 
@@ -1336,7 +1344,7 @@ install-ovh-nova:
 # https://console.aws.amazon.com/cloudformation/designer
 # https://github.com/awslabs/aws-cfn-template-flip
 install-aws-cfn-template-flip:
-	sudo pip3 install cfn-flip
+	pipx install cfn-flip
 
 # https://github.com/salesforce/cloudsplaining
 # eval "$(_CLOUDSPLAINING_COMPLETE=source_zsh cloudsplaining)"
@@ -1577,17 +1585,18 @@ install-borg:
 	chmod +x ~/dotfiles/bin/borg
 	@echo "To link globally,"
 	@echo sudo ln -s $(HOME)/dotfiles/bin/borg  /usr/local/bin/borg
-	# https://github.com/dschep/ntfy
-	# pip3 install --upgrade ntfy[pid,emoji,xmpp,telegram,instapush,slack,rocketchat]
-	# https://github.com/witten/borgmatic
-	# pip3 install --upgrade borgmatic
+
+# https://github.com/dschep/ntfy
+install-pipx-ntfy:
+	pipx install "ntfy[pid,emoji]"
+
+# https://github.com/witten/borgmatic
+install-borg-borgmatic:
+	pipx install borgmatic
 
 # https://vorta.borgbase.com/
 install-borg-ui-vorta:
-	sudo pip3 install vorta
-
-install-borg-borgmatic:
-	pip3 install --upgrade ntfy[pid,emoji,xmpp,telegram,instapush,slack,rocketchat]
+	pipx install vorta
 
 # security
 
@@ -1666,11 +1675,11 @@ install-db-postgres-pgcli:
 	echo "Usage: pgcli DBURI"
 
 install-db-mysql-mycli:
-	pip3 install --user mycli
+	pipx install mycli
 
 # https://github.com/hatarist/clickhouse-cli
 install-db-cli-clickhouse:
-	pip3 install --user clickhouse-cli
+	pipx install clickhouse-cli
 
 install-db-cli-clickhouse-native:
 	sudo apt-get install apt-transport-https ca-certificates dirmngr
@@ -1844,6 +1853,44 @@ install-pipx-uv:
 install-pipx-adr:
 	pipx install adr-tools-python
 
+install-pipx-pandoc-mermaid-filter:
+	pipx install pandoc-mermaid-filter
+
+install-pipx-pandoc-plantuml-filter:
+	pipx install pandoc-plantuml-filter
+
+install-pipx-pipenv:
+	pipx install pipenv
+
+install-pipx-detect-secrets:
+	pipx install detect-secrets
+
+install-pipx-yamllint:
+	pipx install yamllint
+
+install-pipx-ansible-lint:
+	pipx install ansible-lint
+
+install-pipx-virtualenv:
+	pipx install virtualenv
+
+install-pipx-toggl:
+	pipx install toggl
+
+# shortcut: "dotenv" on PyPI is a different, untrusted package; the script comes from python-dotenv
+install-pipx-dotenv:
+	pipx install "python-dotenv[cli]"
+
+install-pipx-s-tui:
+	pipx install s-tui
+
+install-pipx-cfn-flip:
+	pipx install cfn-flip
+
+# used by helpers/ipython_nb_shell.sh
+install-pipx-pygments:
+	pipx install pygments
+
 dotfiles-set-git-remote:
 	git remote set-url origin git@github.com:Voronenko/dotfiles.git
 
@@ -1917,10 +1964,8 @@ install-cypher-shell:
 	echo "The /usr/]bin/cypher-shell bash script should call org.neo4j.shell.Main instead of org.neo4j.shell.startup.CypherShellBoot."
 	echo "These classes are in cypher-shell-5.26.20.jar. The directory containing the jar should be in the CLASSPATH variable in [/usr/]bin/cypher-shell."
 
-install-md-generation:
+install-md-generation: install-pipx-pandoc-mermaid-filter install-pipx-pandoc-plantuml-filter
 	sudo apt install pandoc
-	pipx-install pandoc-mermaid-filter
-	pipx-install  pandoc-plantuml-filter
 	npm install -g @mermaid-js/mermaid-cli
 	sudo apt install texlive-xetex
 
