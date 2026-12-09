@@ -629,6 +629,9 @@ install-nvm-fnm:
 	chmod +x ~/dotfiles/bin/fnm; \
 	rm -rf /tmp/fnm; \
 	echo "fnm installed successfully in ~/dotfiles/bin"
+
+upgrade-nvm:
+	cd ~/.nvm && git fetch --tags origin && git checkout "$$(git describe --tags "$$(git rev-list --tags --max-count=1)")"
 # /DOCKER TOOLS
 
 
