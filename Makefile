@@ -30,6 +30,8 @@ swiss-aws:  install-aws-key-importer install-aws-myaws
 swiss-db: install-db-postgres-pgcli install-db-mysql-mycli
 	@echo clients installed
 
+swiss-upgrade: upgrade-kitty-terminal upgrade-nvm
+
 # ZSH
 zsh-fix-oh-my-zsh:
 	@if [ -d "$(HOME)/dotfiles/oh-my-zsh" ] && [ ! -d "$(HOME)/dotfiles/oh-my-zsh/.git" ]; then \
