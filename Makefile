@@ -11,7 +11,7 @@ swiss-docker: install-docker-dry install-docker-machine
 swiss-console: install-console-bat install-console-prettytyping install-console-diffsofancy install-console-fd install-console-greps install-console-ncdu install-console-yq install-ngrok install-direnv install-console-lazysuite
 	@echo console ok
 
-swiss-console-python: install-console-glances
+swiss-console-python: install-pipx-glances
 	@echo python based console tools ok
 
 swiss-ops: install-hashicorp-terraform install-terraform-docs install-hashicorp-vault install-hashicorp-packer
@@ -27,12 +27,12 @@ swiss-zsh: zsh-alias-tips fonts-awesome-terminal-fonts fonts-source-code-pro
 swiss-aws:  install-aws-key-importer install-aws-myaws
 	@echo aws tools added
 
-swiss-db: install-db-postgres-pgcli install-db-mysql-mycli
+swiss-db: install-db-pgcli-pipx install-db-mysql-mycli
 	@echo clients installed
 
 swiss-upgrade: upgrade-kitty-terminal upgrade-nvm upgrade-pre-commit
 
-swiss-pipx: install-pipx install-pipx-pgcli install-pipx-poetry install-pipx-papermill install-pipx-autorandr install-pipx-glances install-pipx-pre-commit install-pipx-nbdime install-pipx-nbstripout install-pipx-nitrokeyapp install-pipx-open-webui install-pipx-pynitrokey install-pipx-uv install-pipx-adr install-pipx-pandoc-mermaid-filter install-pipx-pandoc-plantuml-filter install-pipx-pipenv install-pipx-detect-secrets install-pipx-yamllint install-pipx-ansible-lint install-pipx-virtualenv install-pipx-toggl install-pipx-dotenv install-pipx-s-tui install-pipx-ntfy install-pipx-cfn-flip install-pipx-pygments install-ai-hf install-git-machete install-devops-cartography install-gnome-extensions-manager install-borg-ui-vorta install-borg-borgmatic install-db-mysql-mycli install-db-cli-clickhouse
+swiss-pipx: install-pipx install-db-pgcli-pipx install-pipx-poetry install-pipx-papermill install-pipx-autorandr install-pipx-glances install-pipx-pre-commit install-pipx-nbdime install-pipx-nbstripout install-pipx-nitrokeyapp install-pipx-open-webui install-pipx-pynitrokey install-pipx-uv install-pipx-adr install-pipx-pandoc-mermaid-filter install-pipx-pandoc-plantuml-filter install-pipx-pipenv install-pipx-detect-secrets install-pipx-yamllint install-pipx-ansible-lint install-pipx-virtualenv install-pipx-toggl install-pipx-dotenv install-pipx-s-tui install-pipx-ntfy install-pipx-cfn-flip install-pipx-pygments install-ai-hf install-git-machete install-devops-cartography install-gnome-extensions-manager install-borg-borgmatic install-db-mysql-mycli install-db-cli-clickhouse
 	pipx upgrade-all
 	@echo pipx apps ok
 
@@ -416,11 +416,6 @@ install-console-helix:
 install-helix: install-console-helix
 	@echo "helix installed (alias)"
 
-# Glances is a cross-platform monitoring tool which aims
-# to present a large amount of monitoring information
-install-console-glances:
-	sudo pip install -U glances
-
 # https://tldr.sh/
 install-console-tldr:
 	npm install -g tldr
@@ -534,9 +529,6 @@ install-workspace-github-release:
 	cd /tmp/gh-release && tar jxf linux-amd64-github-release.tar.bz2 && mv /tmp/gh-release/bin/linux/amd64/github-release ~/dotfiles/bin
 	rm -rf /tmp/gh-release
 
-install-workspace-toggle-cli:
-	sudo pip install togglCli
-
 install-slack-term:
 	curl -sLo ~/dotfiles/bin/slack-term https://github.com/erroneousboat/slack-term/releases/download/v0.4.1/slack-term-linux-amd64
 	chmod +x ~/dotfiles/bin/slack-term
@@ -556,9 +548,7 @@ install-git-changelog:
 	chmod +x ~/dotfiles/bin/git-chglog
 
 # https://pre-commit.com/
-install-git-precommit:
-	pip3 install pre-commit
-	#conda install -c conda-forge pre-commit
+install-git-precommit: install-pipx-pre-commit
 	git config --global init.templateDir ~/.git-template
 	pre-commit init-templatedir ~/.git-template
 
@@ -1339,22 +1329,17 @@ install-aws-sam:
 	sam --version
 
 install-ovh-nova:
-	sudo pip install python-openstackclient
-
-# https://console.aws.amazon.com/cloudformation/designer
-# https://github.com/awslabs/aws-cfn-template-flip
-install-aws-cfn-template-flip:
-	pipx install cfn-flip
+	pipx install python-openstackclient
 
 # https://github.com/salesforce/cloudsplaining
 # eval "$(_CLOUDSPLAINING_COMPLETE=source_zsh cloudsplaining)"
 install-aws-salesforce-cloudplaining:
-	pip3 install --user cloudsplaining
+	pipx install cloudsplaining
 
 # https://github.com/salesforce/policy_sentry
 # eval "$(_POLICY_SENTRY_COMPLETE=source_zsh policy_sentry)"
 install-aws-salesforce-policy-sentry:
-	pip3 install --user policy_sentry
+	pipx install policy_sentry
 	echo "consider local initialization with 'policy_sentry initialize'"
 
 install-digitalocean-cli:
@@ -1452,10 +1437,6 @@ z-clean-downloads:
 
 
 # LAPTOP
-# Free terminal based CPU monitoring tool for Linux
-throttling-stui:
-	sudo pip install s-tui
-
 install-vmware-ovftool:
 	curl -sLo /tmp/ovftool.bundle https://raw.githubusercontent.com/smarunich/avitoolbox/master/files/VMware-ovftool-4.3.0-7948156-lin.x86_64.bundle
 	md5sum /tmp/ovftool.bundle
@@ -1580,11 +1561,17 @@ install-dbtools-dbml-cli-npm:
 	@echo "sql2dbml <path-to-sql-file> [--mysql|--postgres] [-o|--out-file <output-filepath>]"
 
 # Backup tools
+# https://github.com/borgbackup/borg — latest stable 1.x (asset name is 1.4.x-series naming)
 install-borg:
-	curl -sLo ~/dotfiles/bin/borg https://github.com/borgbackup/borg/releases/download/1.1.17/borg-linux64
-	chmod +x ~/dotfiles/bin/borg
-	@echo "To link globally,"
-	@echo sudo ln -s $(HOME)/dotfiles/bin/borg  /usr/local/bin/borg
+	@set -euo pipefail; \
+	TAG=$$(curl -fsSL "https://api.github.com/repos/borgbackup/borg/releases?per_page=100" | grep '"tag_name"' | grep -oE '"1\.[0-9]+\.[0-9]+"' | cut -d'"' -f2 | sort -V | tail -1); \
+	if [ -z "$$TAG" ]; then echo "Failed to fetch borg 1.x tag from GitHub API"; exit 1; fi; \
+	echo "Installing borg $$TAG (linux x86_64)"; \
+	curl -fsSL -o $(HOME)/dotfiles/bin/borg "https://github.com/borgbackup/borg/releases/download/$$TAG/borg-linux-glibc231-x86_64"; \
+	chmod +x $(HOME)/dotfiles/bin/borg; \
+	$(HOME)/dotfiles/bin/borg --version; \
+	echo "To link globally,"; \
+	echo "sudo ln -s $(HOME)/dotfiles/bin/borg /usr/local/bin/borg"
 
 # https://github.com/dschep/ntfy
 install-pipx-ntfy:
@@ -1597,6 +1584,8 @@ install-borg-borgmatic:
 # https://vorta.borgbase.com/
 install-borg-ui-vorta:
 	pipx install vorta
+	mkdir -p ~/.config/autostart
+	cp ~/dotfiles/config/autostart/vorta.desktop ~/.config/autostart/
 
 # security
 
@@ -1668,11 +1657,6 @@ install-sourcetrail:
 	ln -f -s $(HOME)/apps/Sourcetrail/Sourcetrail.sh $(HOME)/dotfiles/bin/sourcetrail
 
 # DATABASE helpers
-
-#https://github.com/dbcli/pgcli
-install-db-postgres-pgcli:
-	pip3 install --user -U pgcli
-	echo "Usage: pgcli DBURI"
 
 install-db-mysql-mycli:
 	pipx install mycli
@@ -1812,7 +1796,7 @@ install-pipx:
 	sudo apt install pipx
 	pipx ensurepath
 
-install-pipx-pgcli:
+install-db-pgcli-pipx:
 	pipx install pgcli
 
 install-pipx-poetry:

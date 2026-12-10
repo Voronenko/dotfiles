@@ -204,6 +204,7 @@ bin/yq
 bin/zed
 completions/xh.fish
 completions/_xh.ps1
+config/autostart
 config/zellij/plugins/
 esxcli.logesxcli.log
 .idea

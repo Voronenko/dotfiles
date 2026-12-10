@@ -426,7 +426,7 @@ In order to configure zsh integration - `zsh-fzh` action of the makefile.
 
 `install-console-ripgrep` - ripgrep is a line-oriented search tool that recursively searches your current directory for a regex pattern while respecting your gitignore rules  https://github.com/BurntSushi/ripgrep
 
-`install-console-glances` -   Glances is a cross-platform monitoring tool which aims to present a large amount of monitoring information through a curses or Web based interface. The information dynamically adapts depending on the size of the user interface.  https://github.com/nicolargo/glances
+`install-pipx-glances` -   Glances is a cross-platform monitoring tool which aims to present a large amount of monitoring information through a curses or Web based interface. The information dynamically adapts depending on the size of the user interface.  https://github.com/nicolargo/glances
 
 `install-console-tldr` - community driven help on commands, usually provides more examples. Cool when you are not on your native linux distribution
 
@@ -445,7 +445,7 @@ swiss-docker: install-docker-dry install-docker-machine
 swiss-console: install-console-bat install-console-prettytyping install-console-diffsofancy install-console-fd install-console-ripgrep install-console-ncdu install-console-yq install-ngrok install-direnv
 	@echo console ok
 
-swiss-console-python: install-console-glances
+swiss-console-python: install-pipx-glances
 	@echo python based console tools ok
 
 swiss-ops: install-hashicorp-terraform install-terraform-docs install-hashicorp-vault install-hashicorp-packer
@@ -584,11 +584,6 @@ install-console-ripgrep:
 	curl -sLo /tmp/ripgrep.deb https://github.com/BurntSushi/ripgrep/releases/download/0.9.0/ripgrep_0.9.0_amd64.deb
 	sudo dpkg -i /tmp/ripgrep.deb
 
-# Glances is a cross-platform monitoring tool which aims
-# to present a large amount of monitoring information
-install-console-glances:
-	sudo pip install -U glances
-
 # https://tldr.sh/
 install-console-tldr:
 	npm install -g tldr
@@ -617,9 +612,6 @@ install-workspace-github-release:
 	cd /tmp/gh-release && tar jxf linux-amd64-github-release.tar.bz2 && mv /tmp/gh-release/bin/linux/amd64/github-release ~/dotfiles/bin
 	rm -rf /tmp/gh-release
 
-install-workspace-toggle-cli:
-	sudo pip install togglCli
-
 install-slack-term:
 	curl -sLo ~/dotfiles/bin/slack-term https://github.com/erroneousboat/slack-term/releases/download/v0.4.1/slack-term-linux-amd64
 	chmod +x ~/dotfiles/bin/slack-term
@@ -635,9 +627,7 @@ install-git-machete:
 	sudo snap install --classic git-machete
 
 # https://pre-commit.com/
-install-git-precommit:
-	pip3 install pre-commit
-	#conda install -c conda-forge pre-commit
+install-git-precommit: install-pipx-pre-commit
 	git config --global init.templateDir ~/.git-template
 	pre-commit init-templatedir ~/.git-template
 
@@ -1077,12 +1067,7 @@ install-aws-cli2:
 	cd /tmp && sudo ./aws/install
 
 install-ovh-nova:
-	sudo pip install python-openstackclient
-
-# https://console.aws.amazon.com/cloudformation/designer
-# https://github.com/awslabs/aws-cfn-template-flip
-install-aws-cfn-template-flip:
-	sudo pip3 install cfn-flip
+	pipx install python-openstackclient
 
 # / CLOUDS
 
@@ -1140,10 +1125,6 @@ z-clean-downloads:
 
 
 # LAPTOP
-# Free terminal based CPU monitoring tool for Linux
-throttling-stui:
-	sudo pip install s-tui
-
 install-vmware-ovftool:
 	curl -sLo /tmp/ovftool.bundle https://raw.githubusercontent.com/smarunich/avitoolbox/master/files/VMware-ovftool-4.3.0-7948156-lin.x86_64.bundle
 	md5sum /tmp/ovftool.bundle
