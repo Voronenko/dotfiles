@@ -1,0 +1,76 @@
+---
+# Per-tool verification mapping. path is absolute (guest PATH lacks
+# ~/dotfiles/bin); version_cmd runs as a smoke check where known-safe,
+# otherwise presence only. `target` ties an entry to its make target so
+# dotfiles_target_filter filters both converge and verify.
+dotfiles_expected_binaries:
+  # swiss-fzf
+  - {name: fzf, path: "/home/{{ ansible_user }}/dotfiles/bin/fzf", target: swiss-fzf, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/fzf --version"}
+  - {name: fzf-repo, path: "/home/{{ ansible_user }}/.fzf", target: swiss-fzf}
+  - {name: zsh-fzf-plugin, path: "/home/{{ ansible_user }}/.oh-my-zsh/custom/plugins/fzf", target: swiss-fzf}
+  # swiss-console
+  - {name: bat, path: /usr/bin/batcat, target: swiss-console, version_cmd: "batcat --version"}
+  - {name: prettyping, path: "/home/{{ ansible_user }}/dotfiles/bin/prettyping", target: swiss-console}
+  - {name: diff-so-fancy, path: "/home/{{ ansible_user }}/dotfiles/bin/diff-so-fancy", target: swiss-console, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/diff-so-fancy --version"}
+  - {name: fd, path: "/home/{{ ansible_user }}/dotfiles/bin/fd", target: swiss-console, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/fd --version"}
+  - {name: ast-grep, path: "/home/{{ ansible_user }}/dotfiles/bin/ast-grep", target: swiss-console, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/ast-grep --version"}
+  - {name: sg, path: "/home/{{ ansible_user }}/dotfiles/bin/sg", target: swiss-console, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/sg --version"}
+  - {name: rg, path: "/home/{{ ansible_user }}/dotfiles/bin/rg", target: swiss-console, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/rg --version"}
+  - {name: tgrep, path: "/home/{{ ansible_user }}/dotfiles/bin/tgrep", target: swiss-console}
+  - {name: ncdu, path: /usr/bin/ncdu, target: swiss-console, version_cmd: "ncdu --version"}
+  - {name: yq, path: "/home/{{ ansible_user }}/dotfiles/bin/yq", target: swiss-console, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/yq --version"}
+  - {name: xmlstarlet, path: /usr/bin/xmlstarlet, target: swiss-console, version_cmd: "xmlstarlet --version"}
+  - {name: ngrok, path: "/home/{{ ansible_user }}/dotfiles/bin/ngrok", target: swiss-console, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/ngrok --version"}
+  - {name: direnv, path: "/home/{{ ansible_user }}/dotfiles/bin/direnv", target: swiss-console, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/direnv version"}
+  - {name: lazygit, path: "/home/{{ ansible_user }}/dotfiles/bin/lazygit", target: swiss-console, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/lazygit --version"}
+  - {name: lazydocker, path: "/home/{{ ansible_user }}/dotfiles/bin/lazydocker", target: swiss-console, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/lazydocker --version"}
+  - {name: lazycli, path: "/home/{{ ansible_user }}/dotfiles/bin/lazycli", target: swiss-console}
+  - {name: lazynpm, path: "/home/{{ ansible_user }}/dotfiles/bin/lazynpm", target: swiss-console}
+  # swiss-console-python
+  - {name: glances, path: "/home/{{ ansible_user }}/.local/bin/glances", target: swiss-console-python, version_cmd: "/home/{{ ansible_user }}/.local/bin/glances --version"}
+  # swiss-zsh
+  - {name: alias-tips-plugin, path: "/home/{{ ansible_user }}/.oh-my-zsh/custom/plugins/alias-tips", target: swiss-zsh}
+  - {name: fontawesome-font, path: "/home/{{ ansible_user }}/.fonts/fontawesome-regular.ttf", target: swiss-zsh}
+  - {name: sourcecodepro-font, path: "/home/{{ ansible_user }}/.fonts/SourceCodeVariable-Roman.ttf", target: swiss-zsh}
+  # swiss-docker
+  - {name: dry, path: "/home/{{ ansible_user }}/dotfiles/bin/dry", target: swiss-docker, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/dry --version"}
+  # swiss-ops
+  - {name: terraform, path: "/home/{{ ansible_user }}/dotfiles/bin/terraform", target: swiss-ops, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/terraform version"}
+  - {name: terraform-docs, path: "/home/{{ ansible_user }}/dotfiles/bin/terraform-docs", target: swiss-ops, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/terraform-docs --version"}
+  - {name: vault, path: "/home/{{ ansible_user }}/dotfiles/bin/vault", target: swiss-ops, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/vault version"}
+  - {name: packer, path: "/home/{{ ansible_user }}/dotfiles/bin/packer", target: swiss-ops, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/packer version"}
+  # swiss-k8s
+  - {name: stern, path: "/home/{{ ansible_user }}/dotfiles/bin/stern", target: swiss-k8s, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/stern --version"}
+  - {name: helm, path: "/home/{{ ansible_user }}/dotfiles/bin/helm", target: swiss-k8s, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/helm version"}
+  - {name: kapitan, path: "/home/{{ ansible_user }}/dotfiles/bin/kapitan", target: swiss-k8s}
+  - {name: kubectl, path: /usr/local/bin/kubectl, target: swiss-k8s, version_cmd: "kubectl version --client"}
+  - {name: kubefwd, path: /usr/bin/kubefwd, target: swiss-k8s}
+  - {name: popeye, path: "/home/{{ ansible_user }}/dotfiles/bin/popeye", target: swiss-k8s, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/popeye --version"}
+  - {name: polaris, path: "/home/{{ ansible_user }}/dotfiles/bin/polaris", target: swiss-k8s, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/polaris --version"}
+  - {name: kubespy, path: "/home/{{ ansible_user }}/dotfiles/bin/kubespy", target: swiss-k8s, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/kubespy version"}
+  - {name: krew, path: "/home/{{ ansible_user }}/.krew/bin/krew", target: swiss-k8s, version_cmd: "/home/{{ ansible_user }}/.krew/bin/krew version"}
+  # swiss-aws
+  - {name: aws-key-importer, path: "/home/{{ ansible_user }}/dotfiles/bin/aws-key-importer", target: swiss-aws}
+  - {name: myaws, path: "/home/{{ ansible_user }}/dotfiles/bin/myaws", target: swiss-aws}
+  # swiss-db (pipx)
+  - {name: pgcli, path: "/home/{{ ansible_user }}/.local/bin/pgcli", target: swiss-db, version_cmd: "/home/{{ ansible_user }}/.local/bin/pgcli --version"}
+  - {name: mycli, path: "/home/{{ ansible_user }}/.local/bin/mycli", target: swiss-db, version_cmd: "/home/{{ ansible_user }}/.local/bin/mycli --version"}
+  # install-forge-clis
+  - {name: gh, path: "/home/{{ ansible_user }}/dotfiles/bin/gh", target: install-forge-clis, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/gh --version"}
+  - {name: glab, path: "/home/{{ ansible_user }}/dotfiles/bin/glab", target: install-forge-clis, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/glab --version"}
+  - {name: tea, path: "/home/{{ ansible_user }}/dotfiles/bin/tea", target: install-forge-clis, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/tea --version"}
+  # install-aws-cli
+  - {name: aws, path: /usr/local/bin/aws, target: install-aws-cli, version_cmd: "aws --version"}
+  # install-neo4j-cypher-shell
+  - {name: cypher-shell, path: /usr/bin/cypher-shell, target: install-neo4j-cypher-shell, version_cmd: "cypher-shell --version"}
+  # install-devops-crane / skopeo
+  - {name: crane, path: "/home/{{ ansible_user }}/dotfiles/bin/crane", target: install-devops-crane, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/crane version"}
+  - {name: skopeo, path: /usr/bin/skopeo, target: install-devops-skopeo, version_cmd: "skopeo --version"}
+  # scanners
+  - {name: syft, path: "/home/{{ ansible_user }}/dotfiles/bin/syft", target: install-docker-scanner-syft, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/syft --version"}
+  - {name: grype, path: "/home/{{ ansible_user }}/dotfiles/bin/grype", target: install-docker-scanner-grype, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/grype --version"}
+  # remaining curated extras
+  - {name: hx, path: "/home/{{ ansible_user }}/dotfiles/bin/hx", target: install-console-helix, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/hx --version"}
+  - {name: just, path: "/home/{{ ansible_user }}/dotfiles/bin/just", target: install-console-just, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/just --version"}
+  - {name: task, path: "/home/{{ ansible_user }}/dotfiles/bin/task", target: install-console-task, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/task --version"}
+  - {name: tflint, path: "/home/{{ ansible_user }}/dotfiles/bin/tflint", target: install-tflint, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/tflint --version"}

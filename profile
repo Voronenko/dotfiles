@@ -29,12 +29,5 @@ fi
 #source ~/.nvm/nvm.sh
 #. "$HOME/.cargo/env"
 
-export SSH_RUNTIME_FOLDER="/dev/shm/ssh_${USER}_runtime"
-LINK="$HOME/.ssh/runtime"
-
-# create folder if missing
-mkdir -p "$SSH_RUNTIME_FOLDER"
-
-# recreate symlink
-rm -rf "$LINK" || true
-ln -s "$SSH_RUNTIME_FOLDER" "$LINK"
+# SSH_RUNTIME_FOLDER setup moved to zshrc (zsh does not source ~/.profile,
+# so shm mode in bin/gpg-ssh-add was never detected)

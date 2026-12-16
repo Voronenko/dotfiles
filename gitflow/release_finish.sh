@@ -102,4 +102,17 @@ git flow release finish -m "release $RELEASETAG" $RELEASETAG
 print_info "Pushing changes to remote..."
 git push origin ${DEVELOP_BRANCH} && git push origin ${MASTER_BRANCH} --tags
 
+if command -v gh >/dev/null 2>&1; then
+    print_info "Creating GitHub release for ${RELEASETAG}..."
+    if gh release view "${RELEASETAG}" >/dev/null 2>&1; then
+        print_warning "GitHub release ${RELEASETAG} already exists, skipping."
+    elif ! git rev-parse -q --verify "refs/tags/${RELEASETAG}" >/dev/null 2>&1; then
+        print_warning "Tag ${RELEASETAG} not found, skipping GitHub release creation."
+    else
+        gh release create "${RELEASETAG}" --title "${RELEASETAG}" --generate-notes || print_warning "Failed to create GitHub release for ${RELEASETAG}."
+    fi
+else
+    print_warning "gh tool not found, skipping GitHub release creation."
+fi
+
 print_success "Release ${RELEASETAG} finished successfully!"

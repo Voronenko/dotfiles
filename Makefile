@@ -1,11 +1,20 @@
 SHELL := /bin/bash
+# Set APT_NONINTERACTIVE=1 for CI/test runs: apt/debconf never prompt.
+# Default (unset/0) keeps config questions visible for humans.
+APT_NONINTERACTIVE ?= 0
+APT_FRONTEND = $(if $(filter 1,$(APT_NONINTERACTIVE)),DEBIAN_FRONTEND=noninteractive,)
+# Optional GitHub API auth: export GITHUB_TOKEN, or drop a token file at
+# ~/.config/dotfiles/github_token (mode 0600), to raise the 60/hr
+# unauthenticated api.github.com limit to 5000/hr. Empty = old behavior.
+GITHUB_TOKEN ?= $(shell test -f ~/.config/dotfiles/github_token && cat ~/.config/dotfiles/github_token)
+GH_CURL = $(if $(GITHUB_TOKEN),-H "Authorization: Bearer $(GITHUB_TOKEN)",)
 swiss-knife: swiss-fzf swiss-console swiss-zsh fonts-swiss-knife
 	@echo OK
 
 swiss-fzf: zsh-fzf-repo install-console-fzf zsh-fzf
 	@echo FZF OK
 
-swiss-docker: install-docker-dry install-docker-machine
+swiss-docker: install-docker-dry
 	@echo docker ok
 
 swiss-console: install-console-bat install-console-prettytyping install-console-diffsofancy install-console-fd install-console-greps install-console-ncdu install-console-yq install-ngrok install-direnv install-console-lazysuite
@@ -18,7 +27,7 @@ swiss-ops: install-hashicorp-terraform install-terraform-docs install-hashicorp-
 	@echo ops tools ok
 	@echo if you need reverse engineering consider make install-terraformer
 
-swiss-k8s: install-k8s-stern install-k8s-helm3-fixed install-k8s-deepmind-kapitan install-k8s-kubectl-ubuntu install-k8s-kubefwd install-k8s-kubeval install-k8s-kubeval install-k8s-popeye install-k8s-polaris install-k8s-kubespy install-k8s-vmware-octant install-k8s-kubectl-krew
+swiss-k8s: install-k8s-stern install-k8s-helm3-fixed install-k8s-deepmind-kapitan install-k8s-kubectl-ubuntu install-k8s-kubefwd install-k8s-popeye install-k8s-polaris install-k8s-kubespy install-k8s-kubectl-krew
 	@echo k8s tools ok
 
 swiss-zsh: zsh-alias-tips fonts-awesome-terminal-fonts fonts-source-code-pro
@@ -49,29 +58,29 @@ zsh-fzf-repo:
 	git clone --depth 1 https://github.com/junegunn/fzf.git ~/.fzf
 
 install-fzf:
-	curl -sLo /tmp/fzf.tar.gz https://github.com/junegunn/fzf/releases/download/v$(shell curl -s https://api.github.com/repos/junegunn/fzf/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)/fzf-$(shell curl -s https://api.github.com/repos/junegunn/fzf/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)-linux_amd64.tar.gz
+	curl -sLo /tmp/fzf.tar.gz https://github.com/junegunn/fzf/releases/download/v$(shell curl -s $(GH_CURL) https://api.github.com/repos/junegunn/fzf/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)/fzf-$(shell curl -s $(GH_CURL) https://api.github.com/repos/junegunn/fzf/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)-linux_amd64.tar.gz
 	tar -xvzf /tmp/fzf.tar.gz -C /tmp
 	mv /tmp/fzf $(HOME)/dotfiles/bin
 	chmod +x $(HOME)/dotfiles/bin/fzf
 # /ZSH
 
 install-github-mcp-server:
-	curl -sLo /tmp/github-mcp-server.tar.gz https://github.com/github/github-mcp-server/releases/download/v$(shell curl -s https://api.github.com/repos/github/github-mcp-server/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)/github-mcp-server_Linux_x86_64.tar.gz
+	curl -sLo /tmp/github-mcp-server.tar.gz https://github.com/github/github-mcp-server/releases/download/v$(shell curl -s $(GH_CURL) https://api.github.com/repos/github/github-mcp-server/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)/github-mcp-server_Linux_x86_64.tar.gz
 	tar -xvzf /tmp/github-mcp-server.tar.gz -C /tmp
 	mv /tmp/github-mcp-server $(HOME)/dotfiles/bin
 	chmod +x $(HOME)/dotfiles/bin/github-mcp-server
 
 install-zellij:
-	curl -sLo /tmp/zellij.tar.gz https://github.com/zellij-org/zellij/releases/download/v$(shell curl -s https://api.github.com/repos/zellij-org/zellij/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)/zellij-x86_64-unknown-linux-musl.tar.gz
+	curl -sLo /tmp/zellij.tar.gz https://github.com/zellij-org/zellij/releases/download/v$(shell curl -s $(GH_CURL) https://api.github.com/repos/zellij-org/zellij/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)/zellij-x86_64-unknown-linux-musl.tar.gz
 	tar -xvzf /tmp/zellij.tar.gz -C /tmp
 	sudo mv /tmp/zellij /usr/local/bin
 	sudo chmod +x /usr/local/bin/zellij
 
 # Git Forge CLIs — gh (GitHub), glab (GitLab), tea (Gitea)
 install-github-gh:
-	curl -sLo /tmp/gh.tar.gz https://github.com/cli/cli/releases/download/v$(shell curl -s https://api.github.com/repos/cli/cli/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)/gh_$(shell curl -s https://api.github.com/repos/cli/cli/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)_linux_amd64.tar.gz
+	curl -sLo /tmp/gh.tar.gz https://github.com/cli/cli/releases/download/v$(shell curl -s $(GH_CURL) https://api.github.com/repos/cli/cli/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)/gh_$(shell curl -s $(GH_CURL) https://api.github.com/repos/cli/cli/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)_linux_amd64.tar.gz
 	tar -xvzf /tmp/gh.tar.gz -C /tmp
-	mv /tmp/gh_$(shell curl -s https://api.github.com/repos/cli/cli/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)_linux_amd64/bin/gh $(HOME)/dotfiles/bin
+	mv /tmp/gh_$(shell curl -s $(GH_CURL) https://api.github.com/repos/cli/cli/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)_linux_amd64/bin/gh $(HOME)/dotfiles/bin
 	chmod +x $(HOME)/dotfiles/bin/gh
 
 install-gitlab-glab:
@@ -112,16 +121,16 @@ install-cdci-gitlab-runner:
 install-cdci-gitlab-runner-service:
 	sudo curl -sLo /usr/local/bin/gitlab-runner https://gitlab-runner-downloads.s3.amazonaws.com/latest/binaries/gitlab-runner-linux-amd64
 	sudo chmod +x /usr/local/bin/gitlab-runner
-	sudo useradd --comment 'GitLab Runner' --create-home gitlab-runner --shell /bin/bash
-	sudo gitlab-runner start
+	id -u gitlab-runner &>/dev/null || sudo useradd --comment 'GitLab Runner' --create-home gitlab-runner --shell /bin/bash
+	sudo gitlab-runner stop 2>/dev/null; sudo gitlab-runner start || echo "runner start failed (unregistered) — binary+user installed"
 
 install-cdci-circleci-runner:
 #	curl -sLo /tmp/circleci.tar.gz https://github.com/CircleCI-Public/circleci-cli/releases/download/v0.1.10993/circleci-cli_0.1.10993_linux_amd64.tar.gz
-	curl -sLo /tmp/circleci.tar.gz https://github.com/CircleCI-Public/circleci-cli/releases/download/v$(shell curl -s https://api.github.com/repos/CircleCI-Public/circleci-cli/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)/circleci-cli_$(shell curl -s https://api.github.com/repos/CircleCI-Public/circleci-cli/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)_linux_amd64.tar.gz
+	curl -sLo /tmp/circleci.tar.gz https://github.com/CircleCI-Public/circleci-cli/releases/download/v$(shell curl -s $(GH_CURL) https://api.github.com/repos/CircleCI-Public/circleci-cli/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)/circleci-cli_$(shell curl -s $(GH_CURL) https://api.github.com/repos/CircleCI-Public/circleci-cli/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)_linux_amd64.tar.gz
 	tar -xvzf /tmp/circleci.tar.gz -C /tmp
-	rm -rf /tmp/circleci-cli || true
-	cd /tmp && mv circleci-cli_* circleci-cli
-	mv /tmp/circleci-cli/circleci ~/dotfiles/bin/circleci
+	rm -rf /tmp/circleci-cli /tmp/circleci-cli_* || true
+	cd /tmp && (mv circleci-cli_* circleci-cli 2>/dev/null || true)
+	mv /tmp/circleci-cli/circleci ~/dotfiles/bin/circleci 2>/dev/null || mv /tmp/circleci ~/dotfiles/bin/circleci
 	chmod +x ~/dotfiles/bin/circleci
 
 
@@ -131,16 +140,16 @@ install-cdci-circleci-runner:
 # CONSOLE TOOLS
 
 install-tmuxinator:
-	gem install tmuxinator
+	gem-install tmuxinator
 
 install-shellcheck:
-	curl -sLo /tmp/shellcheck.tar.xz https://github.com/koalaman/shellcheck/releases/download/v$(shell curl -s https://api.github.com/repos/koalaman/shellcheck/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)/shellcheck-v$(shell curl -s https://api.github.com/repos/koalaman/shellcheck/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-).linux.x86_64.tar.xz
+	curl -sLo /tmp/shellcheck.tar.xz https://github.com/koalaman/shellcheck/releases/download/v$(shell curl -s $(GH_CURL) https://api.github.com/repos/koalaman/shellcheck/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)/shellcheck-v$(shell curl -s $(GH_CURL) https://api.github.com/repos/koalaman/shellcheck/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-).linux.x86_64.tar.xz
 	tar -xJf /tmp/shellcheck.tar.xz -C /tmp
-	mv /tmp/shellcheck-v$(shell curl -s https://api.github.com/repos/koalaman/shellcheck/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)/shellcheck $(HOME)/dotfiles/bin
+	mv /tmp/shellcheck-v$(shell curl -s $(GH_CURL) https://api.github.com/repos/koalaman/shellcheck/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)/shellcheck $(HOME)/dotfiles/bin
 	chmod +x $(HOME)/dotfiles/bin/shellcheck
 
 install-trafficmirror:
-	curl -sLo /tmp/trafficmirror.tar.gz https://github.com/rb3ckers/trafficmirror/releases/download/v$$(curl -s https://api.github.com/repos/rb3ckers/trafficmirror/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)/trafficmirror_$$(curl -s https://api.github.com/repos/rb3ckers/trafficmirror/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)_linux_amd64.tar.gz
+	curl -sLo /tmp/trafficmirror.tar.gz https://github.com/rb3ckers/trafficmirror/releases/download/v$$(curl -s $(GH_CURL) https://api.github.com/repos/rb3ckers/trafficmirror/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)/trafficmirror_$$(curl -s $(GH_CURL) https://api.github.com/repos/rb3ckers/trafficmirror/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)_linux_amd64.tar.gz
 	tar -xvzf /tmp/trafficmirror.tar.gz -C /tmp
 	mv /tmp/trafficmirror $(HOME)/dotfiles/bin
 	chmod +x $(HOME)/dotfiles/bin/trafficmirror
@@ -203,14 +212,14 @@ install-console-lazynpm:
 	mv /tmp/lazynpm ~/dotfiles/bin
 
 install-console-osc:
-	curl -sLo /tmp/osc.tar.gz https://github.com/theimpostor/osc/releases/download/v$(shell curl -s https://api.github.com/repos/theimpostor/osc/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)/osc_Linux_x86_64.tar.gz
+	curl -sLo /tmp/osc.tar.gz https://github.com/theimpostor/osc/releases/download/v$(shell curl -s $(GH_CURL) https://api.github.com/repos/theimpostor/osc/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)/osc_Linux_x86_64.tar.gz
 	tar -xvzf /tmp/osc.tar.gz -C /tmp
 	mv /tmp/osc $(HOME)/dotfiles/bin
 	chmod +x $(HOME)/dotfiles/bin/osc
 	rm -f /tmp/osc.tar.gz
 
 install-git-revdiff:
-	curl -sLo /tmp/revdiff.tar.gz https://github.com/umputun/revdiff/releases/download/v$(shell curl -s https://api.github.com/repos/umputun/revdiff/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)/revdiff_$(shell curl -s https://api.github.com/repos/umputun/revdiff/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)_linux_amd64.tar.gz
+	curl -sLo /tmp/revdiff.tar.gz https://github.com/umputun/revdiff/releases/download/v$(shell curl -s $(GH_CURL) https://api.github.com/repos/umputun/revdiff/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)/revdiff_$(shell curl -s $(GH_CURL) https://api.github.com/repos/umputun/revdiff/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)_linux_amd64.tar.gz
 	tar -xvzf /tmp/revdiff.tar.gz -C /tmp
 	mv /tmp/revdiff $(HOME)/dotfiles/bin
 	chmod +x $(HOME)/dotfiles/bin/revdiff
@@ -218,30 +227,29 @@ install-git-revdiff:
 # http://lnav.org/
 install-console-logreader-lnav:
 	curl -sLo /tmp/lnav.zip https://github.com/tstack/lnav/releases/download/v0.14.0/lnav-0.14.0-linux-musl-x86_64.zip
-	cd /tmp && unzip lnav.zip
+	cd /tmp && unzip -o lnav.zip
 	mv /tmp/lnav-0.14.0/lnav ~/dotfiles/bin
 	lnav -i extra
 
 install-console-csv-qsv:
 	mkdir -p /tmp/qsv
 	curl -sLo /tmp/qsv/qsv.zip https://github.com/dathere/qsv/releases/download/5.1.0/qsv-5.1.0-x86_64-unknown-linux-musl.zip
-	cd /tmp/qsv && unzip qsv.zip
+	cd /tmp/qsv && unzip -o qsv.zip
 	mv /tmp/qsv/qsv* ~/dotfiles/bin/
 
 install-console-loki-logcli:
 	curl -sLo /tmp/logcli.zip https://github.com/grafana/loki/releases/download/v2.2.1/logcli-linux-amd64.zip
-	cd /tmp && unzip logcli.zip
+	cd /tmp && unzip -o logcli.zip
 	mv /tmp/logcli-linux-amd64 ~/dotfiles/bin/logcli
 	chmod +x ~/dotfiles/bin/logcli
 
-install-console-loki-cortextool:
-	curl -sLo /tmp/cortextool.tar.gz https://github.com/grafana/cortex-tools/releases/download/$(shell curl -s https://api.github.com/repos/grafana/cortex-tools/releases/latest | grep tag_name | cut -d '"' -f 4)/cortextool_$(shell curl -s https://api.github.com/repos/grafana/cortex-tools/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2- )_linux_amd64.tar.gz
-	tar -xvzf /tmp/cortextool.tar.gz -C /tmp
-	cp /tmp/cortextool ~/dotfiles/bin/cortextool
-	chmod +x ~/dotfiles/bin/cortextool
+# successor of the archived cortex-tools (its releases carry no assets)
+install-console-mimirtool:
+	curl -sLo ~/dotfiles/bin/mimirtool "https://github.com/grafana/mimir/releases/latest/download/mimirtool-linux-amd64"
+	chmod +x ~/dotfiles/bin/mimirtool
 
 install-console-loki-benchtool:
-	curl -sLo ~/dotfiles/bin/benchtool https://github.com/grafana/cortex-tools/releases/download/$(shell curl -s https://api.github.com/repos/grafana/cortex-tools/releases/latest | grep tag_name | cut -d '"' -f 4)/benchtool_$(shell curl -s https://api.github.com/repos/grafana/cortex-tools/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2- )_linux_x86_64
+	curl -sLo ~/dotfiles/bin/benchtool https://github.com/grafana/cortex-tools/releases/download/$(shell curl -s $(GH_CURL) https://api.github.com/repos/grafana/cortex-tools/releases/latest | grep tag_name | cut -d '"' -f 4)/benchtool_$(shell curl -s $(GH_CURL) https://api.github.com/repos/grafana/cortex-tools/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2- )_linux_x86_64
 	chmod +x ~/dotfiles/bin/benchtool
 
 install-console-grafana-grafanacli:
@@ -255,14 +263,14 @@ install-console-grafana-grafanacli:
 # # Run a specific job:
 # act -j test
 install-github-actions-act:
-	curl -sLo /tmp/act.tar.gz https://github.com/nektos/act/releases/download/$(shell curl -s https://api.github.com/repos/nektos/act/releases/latest | grep tag_name | cut -d '"' -f 4)/act_Linux_x86_64.tar.gz
+	curl -sLo /tmp/act.tar.gz https://github.com/nektos/act/releases/download/$(shell curl -s $(GH_CURL) https://api.github.com/repos/nektos/act/releases/latest | grep tag_name | cut -d '"' -f 4)/act_Linux_x86_64.tar.gz
 	tar -xvzf /tmp/act.tar.gz -C /tmp
 	cp /tmp/act ~/dotfiles/bin/act
 	chmod +x ~/dotfiles/bin/act
 
 install-github-actionlint:
 	@set -euo pipefail; \
-	TAG=$$(curl -fsSL https://api.github.com/repos/rhysd/actionlint/releases/latest | grep -o '"tag_name": *"[^"]*"' | cut -d'"' -f4); \
+	TAG=$$(curl -fsSL $(GH_CURL) https://api.github.com/repos/rhysd/actionlint/releases/latest | grep -o '"tag_name": *"[^"]*"' | cut -d'"' -f4); \
 	if [ -z "$$TAG" ]; then echo "Failed to fetch actionlint tag from GitHub API"; exit 1; fi; \
 	VERSION=$${TAG#v}; \
 	echo "Installing actionlint $$TAG (linux_amd64)"; \
@@ -312,7 +320,7 @@ install-console-diffsofancy:
 
 install-console-dyff:
 	@echo "Downloading latest dyff..."
-	curl -sLo /tmp/dyff.tar.gz https://github.com/homeport/dyff/releases/download/v$(shell curl -s https://api.github.com/repos/homeport/dyff/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)/dyff_$(shell curl -s https://api.github.com/repos/homeport/dyff/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)_linux_amd64.tar.gz
+	curl -sLo /tmp/dyff.tar.gz https://github.com/homeport/dyff/releases/download/v$(shell curl -s $(GH_CURL) https://api.github.com/repos/homeport/dyff/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)/dyff_$(shell curl -s $(GH_CURL) https://api.github.com/repos/homeport/dyff/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)_linux_amd64.tar.gz
 	tar -xzf /tmp/dyff.tar.gz -C /tmp dyff
 	mkdir -p ~/dotfiles/bin
 	mv /tmp/dyff ~/dotfiles/bin/
@@ -335,11 +343,11 @@ install-console-ast-grep:
 	@set -euo pipefail; \
 	MAKEFILE_DIR="$$(cd "$$(dirname "$$(realpath "$(lastword $(MAKEFILE_LIST))")")" && pwd)"; \
 	BIN_DIR="$$MAKEFILE_DIR/bin"; mkdir -p "$$BIN_DIR"; \
-	LATEST_VERSION=$$(curl -s "https://api.github.com/repos/ast-grep/ast-grep/releases/latest" | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/'); \
+	LATEST_VERSION=$$(curl -s $(GH_CURL) "https://api.github.com/repos/ast-grep/ast-grep/releases/latest" | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/'); \
 	echo "Downloading ast-grep version $$LATEST_VERSION..."; \
 	mkdir -p /tmp/ast-grep; \
 	curl -sLo /tmp/ast-grep/ast-grep.zip "https://github.com/ast-grep/ast-grep/releases/download/$$LATEST_VERSION/app-x86_64-unknown-linux-gnu.zip"; \
-	cd /tmp/ast-grep && unzip -o ast-grep.zip; \
+	cd /tmp/ast-grep && unzip -o -o ast-grep.zip; \
 	mv /tmp/ast-grep/ast-grep "$$BIN_DIR/"; \
 	mv /tmp/ast-grep/sg "$$BIN_DIR/"; \
 	chmod +x "$$BIN_DIR/ast-grep" "$$BIN_DIR/sg"; \
@@ -350,7 +358,7 @@ install-console-ripgrep:
 	@set -euo pipefail; \
 	MAKEFILE_DIR="$$(cd "$$(dirname "$$(realpath "$(lastword $(MAKEFILE_LIST))")")" && pwd)"; \
 	BIN_DIR="$$MAKEFILE_DIR/bin"; mkdir -p "$$BIN_DIR"; \
-	LATEST_VERSION=$$(curl -s "https://api.github.com/repos/BurntSushi/ripgrep/releases/latest" | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/'); \
+	LATEST_VERSION=$$(curl -s $(GH_CURL) "https://api.github.com/repos/BurntSushi/ripgrep/releases/latest" | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/'); \
 	echo "Downloading ripgrep version $$LATEST_VERSION..."; \
 	tmp="$$(mktemp -d)"; trap 'rm -rf "$$tmp"' EXIT INT TERM; \
 	curl -fsSL "https://github.com/BurntSushi/ripgrep/releases/download/$$LATEST_VERSION/ripgrep-$$LATEST_VERSION-x86_64-unknown-linux-musl.tar.gz" -o "$$tmp/rg.tar.gz"; \
@@ -364,7 +372,7 @@ install-console-tgrep:
 	@set -euo pipefail; \
 	MAKEFILE_DIR="$$(cd "$$(dirname "$$(realpath "$(lastword $(MAKEFILE_LIST))")")" && pwd)"; \
 	BIN_DIR="$$MAKEFILE_DIR/bin"; mkdir -p "$$BIN_DIR"; \
-	LATEST_VERSION=$$(curl -s "https://api.github.com/repos/microsoft/tgrep/releases/latest" | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/'); \
+	LATEST_VERSION=$$(curl -s $(GH_CURL) "https://api.github.com/repos/microsoft/tgrep/releases/latest" | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/'); \
 	echo "Downloading tgrep version $$LATEST_VERSION..."; \
 	tmp="$$(mktemp -d)"; trap 'rm -rf "$$tmp"' EXIT INT TERM; \
 	curl -fsSL "https://github.com/microsoft/tgrep/releases/download/$$LATEST_VERSION/tgrep-$$LATEST_VERSION-x86_64-unknown-linux-musl.tar.gz" -o "$$tmp/tg.tar.gz"; \
@@ -382,7 +390,7 @@ install-console-helix:
 	MAKEFILE_DIR="$$(cd "$$(dirname "$$(realpath "$(lastword $(MAKEFILE_LIST))")")" && pwd)"; \
 	BIN_DIR="$$MAKEFILE_DIR/bin"; mkdir -p "$$BIN_DIR"; \
 	HELIX_CONFIG_DIR="$$HOME/.config/helix"; \
-	LATEST_TAG=$$(curl -fsSL https://api.github.com/repos/helix-editor/helix/releases/latest | grep -o '"tag_name": *"[^"]*"' | cut -d'"' -f4); \
+	LATEST_TAG=$$(curl -fsSL $(GH_CURL) https://api.github.com/repos/helix-editor/helix/releases/latest | grep -o '"tag_name": *"[^"]*"' | cut -d'"' -f4); \
 	if [ -z "$$LATEST_TAG" ]; then echo "Failed to fetch helix tag from GitHub API" >&2; exit 1; fi; \
 	UNAME_M=$$(uname -m); \
 	case "$$UNAME_M" in \
@@ -413,31 +421,31 @@ install-helix: install-console-helix
 # Glances is a cross-platform monitoring tool which aims
 # to present a large amount of monitoring information
 install-console-glances:
-	sudo pip install -U glances
+	pipx install --force glances
 
 # https://tldr.sh/
 install-console-tldr:
-	npm install -g tldr
+	sudo npm install -g tldr
 
 # disk usage analyzer with an ncurses interface
 install-console-ncdu:
-	sudo apt-get install ncdu
+	sudo $(APT_FRONTEND) apt-get install -y ncdu
 
 install-console-gdu:
-	4curl -sLo /tmp/gdu.tar.gz https://github.com/dundee/gdu/releases/download/v4.11.0/gdu_linux_amd64.tgz
+	curl -sLo /tmp/gdu.tar.gz https://github.com/dundee/gdu/releases/download/v4.11.0/gdu_linux_amd64.tgz
 	tar -xvzf /tmp/gdu.tar.gz -C /tmp
 	mv /tmp/gdu_linux_amd64 ~/dotfiles/bin/gdu
 	chmod +x ~/dotfiles/bin/gdu
 
 install-console-procs:
 	curl -sLo /tmp/procs.zip https://github.com/dalance/procs/releases/download/v0.11.4/procs-v0.11.4-x86_64-lnx.zip
-	cd /tmp && unzip procs.zip
+	cd /tmp && unzip -o procs.zip
 	mv /tmp/procs ~/dotfiles/bin
 	chmod +x ~/dotfiles/bin/procs
 
 # jql for yml
 install-console-xmlstarlet:
-	sudo apt-get install xmlstarlet
+	sudo $(APT_FRONTEND) apt-get install -y xmlstarlet
 
 install-console-yq: install-console-xmlstarlet
 	curl -sLo ~/dotfiles/bin/yq https://github.com/mikefarah/yq/releases/download/v4.48.1/yq_linux_amd64
@@ -453,7 +461,7 @@ install-console-jq:
 
 install-ngrok:
 	curl -sLo ~/dotfiles/bin/ngrok.zip https://bin.equinox.io/c/4VmDzA7iaHb/ngrok-stable-linux-amd64.zip
-	cd ~/dotfiles/bin/ && unzip ngrok.zip
+	cd ~/dotfiles/bin/ && unzip -o ngrok.zip
 	rm ~/dotfiles/bin/ngrok.zip
 
 install-promtool:
@@ -476,7 +484,7 @@ install-console-shellharden:
 install-console-exa:
 	mkdir -p /tmp/exa
 	curl -sLo /tmp/exa/exa.zip https://github.com/ogham/exa/releases/download/v0.10.1/exa-linux-x86_64-v0.10.1.zip
-	cd /tmp/exa/ && unzip exa.zip
+	cd /tmp/exa/ && unzip -o exa.zip
 	mv /tmp/exa/bin/exa ~/dotfiles/bin
 	rm -rf /tmp/exa
 
@@ -485,14 +493,14 @@ install-console-httpie-xh:
 	tar -xvzf /tmp/xh.tar.gz -C /tmp
 	mv /tmp/xh-v0.10.0-x86_64-unknown-linux-musl/xh ~/dotfiles/bin
 	chmod +x ~/dotfiles/bin
-	ln -s ~/dotfiles/bin/xh ~/dotfiles/bin/xhs
+	ln -sf ~/dotfiles/bin/xh ~/dotfiles/bin/xhs
 	cp /tmp/xh-v0.10.0-x86_64-unknown-linux-musl/completions/* ~/dotfiles/completions
 
 # tasks running tool
 install-console-task:
 	@echo "Fetching latest version for go-task..."
-	@VERSION=$$(curl -s https://api.github.com/repos/go-task/task/releases/latest | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/' | cut -d 'v' -f 2); \
-	echo "Latest release version: $$VERSION"; \	echo "Downloading task binary and completions..."; \
+	@VERSION=$$(curl -s $(GH_CURL) https://api.github.com/repos/go-task/task/releases/latest | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/' | cut -d 'v' -f 2); \
+	echo "Latest release version: $$VERSION"; echo "Downloading task binary and completions..."; \
 	mkdir -p /tmp/task; \
 	curl -sLo /tmp/task.tar.gz https://github.com/go-task/task/releases/download/$$VERSION/task_linux_amd64.tar.gz; \
 	tar -xvzf /tmp/task.tar.gz -C /tmp/task; \
@@ -508,7 +516,7 @@ install-console-task:
 # https://just.systems/man/en/introduction.html
 install-console-just:
 	@set -euo pipefail; \
-	TAG=$$(curl -s https://api.github.com/repos/casey/just/releases/latest | grep tag_name | cut -d '"' -f4); \
+	TAG=$$(curl -s $(GH_CURL) https://api.github.com/repos/casey/just/releases/latest | grep tag_name | cut -d '"' -f4); \
 	URL=https://github.com/casey/just/releases/download/$$TAG/just-$$TAG-x86_64-unknown-linux-musl.tar.gz; \
 	TMP=$$(mktemp -d); \
 	echo "Installing just $$TAG (amd64)"; \
@@ -522,14 +530,8 @@ install-console-just:
 
 # WORKSPACE TOOLS
 
-install-workspace-github-release:
-	mkdir -p /tmp/gh-release
-	curl -sLo /tmp/gh-release/linux-amd64-github-release.tar.bz2 "https://github.com/aktau/github-release/releases/download/v0.7.2/linux-amd64-github-release.tar.bz2"
-	cd /tmp/gh-release && tar jxf linux-amd64-github-release.tar.bz2 && mv /tmp/gh-release/bin/linux/amd64/github-release ~/dotfiles/bin
-	rm -rf /tmp/gh-release
-
 install-workspace-toggle-cli:
-	sudo pip install togglCli
+	pipx install --force togglCli
 
 install-slack-term:
 	curl -sLo ~/dotfiles/bin/slack-term https://github.com/erroneousboat/slack-term/releases/download/v0.4.1/slack-term-linux-amd64
@@ -543,7 +545,7 @@ install-direnv:
 # https://plugins.jetbrains.com/plugin/14221-git-machete
 install-git-machete:
 	curl -L https://raw.githubusercontent.com/VirtusLab/git-machete/master/completion/git-machete.completion.zsh -o ~/dotfiles/completions/git-machete.completion.zsh
-	pipx install git-machete
+	pipx install --force git-machete
 
 install-git-changelog:
 	curl -sLo ~/dotfiles/bin/git-chglog https://github.com/git-chglog/git-chglog/releases/download/0.9.1/git-chglog_linux_amd64
@@ -551,7 +553,7 @@ install-git-changelog:
 
 # https://pre-commit.com/
 install-git-precommit:
-	pip3 install pre-commit
+	pipx install --force pre-commit
 	#conda install -c conda-forge pre-commit
 	git config --global init.templateDir ~/.git-template
 	pre-commit init-templatedir ~/.git-template
@@ -561,10 +563,6 @@ install-git-precommit:
 
 # DOCKER TOOLS
 
-
-install-docker-machine:
-	curl -sLo ~/dotfiles/bin/docker-machine https://github.com/docker/machine/releases/download/v0.16.0/docker-machine-Linux-x86_64
-	chmod +x ~/dotfiles/bin/docker-machine
 
 install-docker-credential-ecr-login:
 	curl -sLo ~/dotfiles/bin/docker-credential-ecr-login https://amazon-ecr-credential-helper-releases.s3.us-east-2.amazonaws.com/0.9.0/linux-amd64/docker-credential-ecr-login
@@ -599,7 +597,7 @@ install-docker-scanner-grype:
 #
 install-docker-dive:
 	curl -sLo /tmp/dive.deb https://github.com/wagoodman/dive/releases/download/v0.13.1/dive_0.13.1_linux_amd64.deb
-	sudo apt install /tmp/dive.deb
+	sudo $(APT_FRONTEND) apt install -y /tmp/dive.deb
 
 # https://github.com/slimtoolkit/slim
 install-docker-slim:
@@ -613,18 +611,18 @@ install-docker-envplate:
 
 install-docker-lint:
 	curl -sLo ~/dotfiles/bin/hadolint https://github.com/hadolint/hadolint/releases/download/v1.19.0/hadolint-Linux-x86_64
-	ln -s ~/dotfiles/bin/hadolint  ~/dotfiles/bin/docker-lint
+	ln -sf ~/dotfiles/bin/hadolint  ~/dotfiles/bin/docker-lint
 
 install-docker-ctop:
 	curl -sLo ~/dotfiles/bin/ctop https://github.com/bcicen/ctop/releases/download/v0.7.7/ctop-0.7.7-linux-amd64
 	chmod +x ~/dotfiles/bin/ctop
 
 install-nvm-fnm:
-	@LATEST_VERSION=$$(curl -s "https://api.github.com/repos/Schniz/fnm/releases/latest" | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/'); \
+	@LATEST_VERSION=$$(curl -s $(GH_CURL) "https://api.github.com/repos/Schniz/fnm/releases/latest" | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/'); \
 	echo "Downloading fnm version $$LATEST_VERSION..."; \
 	mkdir -p /tmp/fnm; \
 	curl -sLo /tmp/fnm/fnm.zip "https://github.com/Schniz/fnm/releases/download/$$LATEST_VERSION/fnm-linux.zip"; \
-	cd /tmp/fnm && unzip fnm.zip; \
+	cd /tmp/fnm && unzip -o fnm.zip; \
 	mv /tmp/fnm/fnm ~/dotfiles/bin/; \
 	chmod +x ~/dotfiles/bin/fnm; \
 	rm -rf /tmp/fnm; \
@@ -634,7 +632,7 @@ install-nvm-fnm:
 
 install-neo4j-repo:
 	sudo apt update
-	sudo apt install -y curl gnupg
+	sudo $(APT_FRONTEND) apt install -y curl gnupg
 	sudo install -d -m 0755 /etc/apt/keyrings
 	curl -fsSL https://debian.neo4j.com/neotechnology.gpg.key | sudo gpg --dearmor --yes -o /etc/apt/keyrings/neotechnology.gpg
 	sudo chmod a+r /etc/apt/keyrings/neotechnology.gpg
@@ -642,10 +640,10 @@ install-neo4j-repo:
 	sudo apt update
 
 install-neo4j-cypher-shell:
-	sudo apt install -y cypher-shell
+	sudo $(APT_FRONTEND) apt install -y cypher-shell
 
 install-devops-cartography:
-	pipx install cartography
+	pipx install --force cartography
 	pipx inject cartography 'cartography[neo4j-rust]'
 
 
@@ -655,7 +653,7 @@ install-devops-cartography:
 # crane - interact with remote images and registries (copy, inspect, list, push, pull)
 # crane cp alpine myregistry/alpine ; crane manifest registry/repo:tag
 install-devops-crane:
-	curl -sLo /tmp/crane.tar.gz https://github.com/google/go-containerregistry/releases/download/$(shell curl -s https://api.github.com/repos/google/go-containerregistry/releases/latest | grep tag_name | cut -d '"' -f 4)/go-containerregistry_Linux_x86_64.tar.gz
+	curl -sLo /tmp/crane.tar.gz https://github.com/google/go-containerregistry/releases/download/$(shell curl -s $(GH_CURL) https://api.github.com/repos/google/go-containerregistry/releases/latest | grep tag_name | cut -d '"' -f 4)/go-containerregistry_Linux_x86_64.tar.gz
 	tar -xvzf /tmp/crane.tar.gz -C /tmp
 	cp /tmp/crane ~/dotfiles/bin
 	chmod +x ~/dotfiles/bin/crane
@@ -666,7 +664,7 @@ install-devops-crane:
 # NOTE: upstream no longer ships prebuilt binaries, so we use the distro package
 # (may lag behind latest; for a bleeding-edge build use: go install github.com/containers/skopeo/cmd/skopeo@latest)
 install-devops-skopeo:
-	sudo apt-get install -y skopeo xorriso cloud-image-utils
+	sudo $(APT_FRONTEND) apt-get install -y skopeo xorriso cloud-image-utils
 
 # /DEVOPS / CONTAINER REGISTRY TOOLS
 
@@ -685,7 +683,7 @@ install-k3d-local:
 	@set -e; \
 	BIN_DIR="$$HOME/dotfiles/bin"; \
 	mkdir -p "$$BIN_DIR"; \
-	VERSION="$$(curl -fsSL https://api.github.com/repos/k3d-io/k3d/releases/latest | grep '"tag_name"' | sed -E 's/.*"([^"]+)".*/\1/')"; \
+	VERSION="$$(curl -fsSL $(GH_CURL) https://api.github.com/repos/k3d-io/k3d/releases/latest | grep '"tag_name"' | sed -E 's/.*"([^"]+)".*/\1/')"; \
 	echo "Installing k3d $$VERSION for linux-amd64 into $$BIN_DIR"; \
 	curl -fsSL -o "$$BIN_DIR/k3d" \
 		"https://github.com/k3d-io/k3d/releases/download/$$VERSION/k3d-linux-amd64"; \
@@ -702,46 +700,34 @@ install-k8s-stern:
 # helm version considered stable
 install-k8s-helm3-fixed:
 	mkdir -p /tmp/helm
-	curl -sLo /tmp/helm/helm.tar.gz "https://get.helm.sh/helm-v3.17.0-linux-amd64.tar.gz"
+	curl -sLo /tmp/helm/helm.tar.gz "https://get.helm.sh/helm-v$(shell curl -s $(GH_CURL) https://api.github.com/repos/helm/helm/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)-linux-amd64.tar.gz"
 	cd /tmp/helm && tar -xzf helm.tar.gz && mv /tmp/helm/linux-amd64/helm ~/dotfiles/bin/helm
 	rm -rf /tmp/helm
 
-install-k8s-istio:
-	mkdir -p /tmp/istio
-	curl -sLo /tmp/istio/istio.tar.gz "https://github.com/istio/istio/releases/download/1.9.1/istioctl-1.9.1-linux-amd64.tar.gz"
-	cd /tmp/istio && tar -xzf istio.tar.gz && mv /tmp/istio/istioctl ~/dotfiles/bin/istioctl
-	rm -rf /tmp/istio
-
-install-k8s-istio-183:
-	mkdir -p /tmp/istio
-	curl -sLo /tmp/istio/istio.tar.gz "https://github.com/istio/istio/releases/download/1.8.3/istioctl-1.8.3-linux-amd64.tar.gz"
-	cd /tmp/istio && tar -xzf istio.tar.gz && mv /tmp/istio/istioctl ~/dotfiles/bin/istioctl183
-	rm -rf /tmp/istio
-
-
-#https://github.com/istio/istio/releases/download/1.9.1/istioctl-1.9.1-linux-amd64.tar.gz
-
 install-k8s-helm-plugin-s3:
+	rm -rf ~/.local/share/helm/plugins/helm-s3.git
 	helm plugin install https://github.com/hypnoglow/helm-s3.git
 
 install-k8-helm-plugin-starter:
-	helm plugin install https://github.com/salesforce/helm-starter.git
+	rm -rf ~/.local/share/helm/plugins/helm-starter.git
+	helm plugin install https://github.com/salesforce/helm-starter.git --verify=false
 
 install-k8s-helm-plugin-diff:
-	helm plugin install https://github.com/databus23/helm-diff
+	rm -rf ~/.local/share/helm/plugins/helm-diff
+	helm plugin install https://github.com/databus23/helm-diff --version 3.11.0
 
 install-k8s-helm-chartmuseum:
 	curl -sLo ~/dotfiles/bin/chartmuseum https://s3.amazonaws.com/chartmuseum/release/latest/bin/linux/amd64/chartmuseum
 	chmod +x ~/dotfiles/bin/chartmuseum
 
 install-k0s-ctl:
-	curl -sLo ~/dotfiles/bin/k0sctl https://github.com/k0sproject/k0sctl/releases/download/$(shell curl -s https://api.github.com/repos/k0sproject/k0sctl/releases/latest | grep tag_name | cut -d '"' -f 4)/k0sctl-linux-amd64
+	curl -sLo ~/dotfiles/bin/k0sctl https://github.com/k0sproject/k0sctl/releases/download/$(shell curl -s $(GH_CURL) https://api.github.com/repos/k0sproject/k0sctl/releases/latest | grep tag_name | cut -d '"' -f 4)/k0sctl-linux-amd64
 	chmod +x ~/dotfiles/bin/k0sctl
 
 # latest released helm
 install-k8s-helm-latest:
 	mkdir -p /tmp/helm
-	curl -sLo /tmp/helm/helm.tar.gz "https://get.helm.sh/helm-$(shell curl -s https://api.github.com/repos/helm/helm/releases/latest | grep tag_name | cut -d '"' -f 4)-linux-amd64.tar.gz"
+	curl -sLo /tmp/helm/helm.tar.gz "https://get.helm.sh/helm-$(shell curl -s $(GH_CURL) https://api.github.com/repos/helm/helm/releases/latest | grep tag_name | cut -d '"' -f 4)-linux-amd64.tar.gz"
 	cd /tmp/helm && tar -xzf helm.tar.gz && mv /tmp/helm/linux-amd64/helm ~/dotfiles/bin/helm
 	rm -rf /tmp/helm
 
@@ -752,12 +738,8 @@ install-k8s-deepmind-kapitan:
 	echo "You can alternatively install with pip, if you have python 3.6"
 	echo "pip3 install --user --upgrade kapitan"
 
-install-k8s-aws-iam-authenticator:
-	curl -sLo ~/dotfiles/bin/aws-iam-authenticator https://amazon-eks.s3.us-west-2.amazonaws.com/1.18.8/2020-09-18/bin/linux/amd64/aws-iam-authenticator
-	chmod +x ~/dotfiles/bin/aws-iam-authenticator
-
 install-k8s-weaveworks-eksctl:
-	curl --silent --location "https://github.com/weaveworks/eksctl/releases/download/latest_release/eksctl_Linux_amd64.tar.gz" | tar xz -C /tmp
+	curl --silent --location "https://github.com/eksctl-io/eksctl/releases/latest/download/eksctl_Linux_amd64.tar.gz" | tar xz -C /tmp
 	mv /tmp/eksctl ~/dotfiles/bin
 
 # Get latest released kubectl version at https://storage.googleapis.com/kubernetes-release/release/stable.txt
@@ -798,7 +780,7 @@ install-k8s-kubectl-convert:
 # terminal UI to interact with your Kubernetes
 install-k8s-k9s:
 	mkdir -p /tmp/k9s
-	curl -sLo /tmp/k9s/k9s.tar.gz https://github.com/derailed/k9s/releases/download/$(shell curl -s https://api.github.com/repos/derailed/k9s/releases/latest | grep tag_name | cut -d '"' -f 4)/k9s_Linux_amd64.tar.gz
+	curl -sLo /tmp/k9s/k9s.tar.gz https://github.com/derailed/k9s/releases/download/$(shell curl -s $(GH_CURL) https://api.github.com/repos/derailed/k9s/releases/latest | grep tag_name | cut -d '"' -f 4)/k9s_Linux_amd64.tar.gz
 	cd /tmp/k9s && tar -xzf k9s.tar.gz && mv /tmp/k9s/k9s ~/dotfiles/bin/
 	chmod +x ~/dotfiles/bin/k9s
 	rm -rf /tmp/k9s
@@ -810,14 +792,14 @@ install-k8s-kubie:
 	curl -sLo ~/dotfiles/bin/kubie https://github.com/sbstp/kubie/releases/download/v0.25.2/kubie-linux-amd64
 	chmod +x ~/dotfiles/bin/kubie
 	mkdir -p ~/.kube
-	ln -s ~/dotfiles/config/kubie/kubie.yaml ~/.kube/kubie.yaml
+	ln -sf ~/dotfiles/config/kubie/kubie.yaml ~/.kube/kubie.yaml
 
 # https://github.com/txn2/kubefwd/
 # Bulk port forwarding Kubernetes services for local development.
 # https://imti.co/kubernetes-port-forwarding/
 install-k8s-kubefwd:
 	curl -sLo /tmp/kubefwd.deb https://github.com/txn2/kubefwd/releases/download/1.12.0/kubefwd_amd64.deb
-	sudo apt install -y /tmp/kubefwd.deb
+	sudo $(APT_FRONTEND) apt install -y /tmp/kubefwd.deb
 
 # https://github.com/instrumenta/kubeval/
 install-k8s-kubeval:
@@ -828,15 +810,8 @@ install-k8s-kubeval:
 
 # https://github.com/vmware-tanzu/octant/
 # Kubernetes dashboard by VMWare
-install-k8s-vmware-octant:
-	curl -sLo /tmp/octant.deb https://github.com/vmware-tanzu/octant/releases/download/v0.25.1/octant_0.25.1_Linux-64bit.deb
-	sudo apt install /tmp/octant.deb
-	echo use octant --listener-addr 0.0.0.0:7777 to listen remotely
-
-# https://github.com/derailed/popeye
-# A Kubernetes cluster resource sanitizer
 install-k8s-popeye:
-	curl -sLo /tmp/popeye.tar.gz https://github.com/derailed/popeye/releases/download/$(shell curl -s https://api.github.com/repos/derailed/popeye/releases/latest | grep tag_name | cut -d '"' -f 4)/popeye_linux_amd64.tar.gz
+	curl -sLo /tmp/popeye.tar.gz https://github.com/derailed/popeye/releases/download/$(shell curl -s $(GH_CURL) https://api.github.com/repos/derailed/popeye/releases/latest | grep tag_name | cut -d '"' -f 4)/popeye_linux_amd64.tar.gz
 	tar -xvzf /tmp/popeye.tar.gz -C /tmp
 	cp /tmp/popeye ~/dotfiles/bin
 	chmod +x ~/dotfiles/bin/popeye
@@ -857,7 +832,7 @@ install-k8s-polaris:
 # Tools for observing Kubernetes resources in real time, powered by Pulumi
 install-k8s-kubespy:
 #	curl -sLo /tmp/kubespy.tar.gz https://github.com/pulumi/kubespy/releases/download/v0.5.0/kubespy-linux-amd64.tar.gz
-	curl -sLo /tmp/kubespy.tar.gz https://github.com/pulumi/kubespy/releases/download/$(shell curl -s https://api.github.com/repos/pulumi/kubespy/releases/latest | grep tag_name | cut -d '"' -f 4)/kubespy-$(shell curl -s https://api.github.com/repos/pulumi/kubespy/releases/latest | grep tag_name | cut -d '"' -f 4)-linux-amd64.tar.gz
+	curl -sLo /tmp/kubespy.tar.gz https://github.com/pulumi/kubespy/releases/download/$(shell curl -s $(GH_CURL) https://api.github.com/repos/pulumi/kubespy/releases/latest | grep tag_name | cut -d '"' -f 4)/kubespy-$(shell curl -s $(GH_CURL) https://api.github.com/repos/pulumi/kubespy/releases/latest | grep tag_name | cut -d '"' -f 4)-linux-amd64.tar.gz
 	tar -xvzf /tmp/kubespy.tar.gz -C /tmp
 	rm ~/dotfiles/bin/kubectl-spy || true
 	cp /tmp/kubespy ~/dotfiles/bin
@@ -868,29 +843,16 @@ install-k8s-skaffold:
 	curl -Lo ~/dotfiles/bin/skaffold https://storage.googleapis.com/skaffold/releases/latest/skaffold-linux-amd64
 	chmod +x ~/dotfiles/bin/skaffold
 
-install-k8s-kubebox:
-	curl -Lo ~/dotfiles/bin/kubebox https://github.com/astefanutti/kubebox/releases/download/v0.10.0/kubebox-linux
-	chmod +x ~/dotfiles/bin/kubebox
-	echo Do not forget to install cadvisor, for example kubectl apply -f https://raw.github.com/astefanutti/kubebox/master/cadvisor.yaml
-
-# https://github.com/ksync/ksync/
-# It transparently updates containers running on the cluster from your local checkout.
-# docker run -v /foo:/bar =>  ksync create --pod=my-pod local_directory remote_directory
-# ksync watch
-install-k8s-ksync:
-	curl -Lo ~/dotfiles/bin/ksync https://github.com/ksync/ksync/releases/download/0.4.5/ksync_linux_amd64
-	chmod +x ~/dotfiles/bin/ksync
-
 install-k8s-kubectl-krew:
 	~/dotfiles/bin/get_kubectl_krew.sh
 
 install-k8s-critctl:
-	curl --output /tmp/crictl.tar.gz -L https://github.com/kubernetes-sigs/cri-tools/releases/download/$(shell curl -s https://api.github.com/repos/kubernetes-sigs/cri-tools/releases/latest | grep tag_name | cut -d '"' -f 4)/crictl-$(shell curl -s https://api.github.com/repos/kubernetes-sigs/cri-tools/releases/latest | grep tag_name | cut -d '"' -f 4)-linux-amd64.tar.gz
+	curl --output /tmp/crictl.tar.gz -L https://github.com/kubernetes-sigs/cri-tools/releases/download/$(shell curl -s $(GH_CURL) https://api.github.com/repos/kubernetes-sigs/cri-tools/releases/latest | grep tag_name | cut -d '"' -f 4)/crictl-$(shell curl -s $(GH_CURL) https://api.github.com/repos/kubernetes-sigs/cri-tools/releases/latest | grep tag_name | cut -d '"' -f 4)-linux-amd64.tar.gz
 	tar zxvf /tmp/crictl.tar.gz -C ~/dotfiles/bin/
 
 install-k8s-datree:
 	curl -sLo /tmp/datree.zip https://github.com/datreeio/datree/releases/download/1.8.14/datree-cli_1.8.14_Linux_x86_64.zip
-	cd /tmp && unzip datree.zip
+	cd /tmp && unzip -o datree.zip
 	mv /tmp/datree ~/dotfiles/bin
 	chmod +x ~/dotfiles/bin/datree
 
@@ -922,7 +884,7 @@ install-k8s-kustomize:
 	chmod +x ~/dotfiles/bin/kustomize
 
 install-k8s-telepresence:
-	sudo apt install sshfs conntrack torsocks
+	sudo $(APT_FRONTEND) apt install -y sshfs conntrack torsocks
 	curl -sLo ~/dotfiles/bin/telepresence  https://app.getambassador.io/download/tel2/linux/amd64/latest/telepresence
 	chmod a+x ~/dotfiles/bin/telepresence
 
@@ -934,28 +896,19 @@ kube-dashboard-insecure-install:
 	echo possible to grant admin via  kubectl create -f ~/dotfiles/bin/k8s/dashboard-admin.yaml
 	echo run kubectl proxy followed with http://localhost:8001/api/v1/namespaces/kube-system/services/http:kubernetes-dashboard:/proxy/#!/overview?namespace=default
 
-install-openshift-oc:
-	curl -sLo /tmp/openshift.tar.gz https://github.com/openshift/origin/releases/download/v3.11.0/openshift-origin-client-tools-v3.11.0-0cbc58b-linux-64bit.tar.gz
-	tar -xvzf /tmp/openshift.tar.gz -C /tmp
-	mv /tmp/openshift-origin-client-tools-*  /tmp/openshift-origin-client-tools
-	cp /tmp/openshift-origin-client-tools/oc ~/dotfiles/bin
-	type kubectl >/dev/null || /tmp/openshift-origin-client-tools/oc ~/dotfiles/bin
-	echo "If there were no kubectl in path, one was installed from oc distro."
-	echo "In other case global is used. Please check carefully"
-
 install-helm-common-repos:
 	helm repo add incubator http://storage.googleapis.com/kubernetes-charts-incubator || true
 	helm repo add gitlab https://charts.gitlab.io || true
-	helm repo add eks https://aws.github.io/eks-charts
-	helm repo add bitnami https://charts.bitnami.com/bitnami
-	helm repo add loki https://grafana.github.io/loki/charts
-	helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
-	helm repo add stakater https://stakater.github.io/stakater-charts
-	helm repo add grafana https://grafana.github.io/helm-charts
-	helm repo add sentry https://sentry-kubernetes.github.io/charts
-	helm repo add autoscaler https://kubernetes.github.io/autoscaler
-	helm repo add longhorn https://charts.longhorn.io
-	helm repo add traefik https://traefik.github.io/charts
+	helm repo add eks https://aws.github.io/eks-charts || true
+	helm repo add bitnami https://charts.bitnami.com/bitnami || true
+	helm repo add loki https://grafana.github.io/loki/charts || true
+	helm repo add prometheus-community https://prometheus-community.github.io/helm-charts || true
+	helm repo add stakater https://stakater.github.io/stakater-charts || true
+	helm repo add grafana https://grafana.github.io/helm-charts || true
+	helm repo add sentry https://sentry-kubernetes.github.io/charts || true
+	helm repo add autoscaler https://kubernetes.github.io/autoscaler || true
+	helm repo add longhorn https://charts.longhorn.io || true
+	helm repo add traefik https://traefik.github.io/charts || true
 
 zsh-kubetail:
 	rm -rf ~/.oh-my-zsh/custom/plugins/kubetail || true
@@ -964,20 +917,6 @@ zsh-kubetail:
 # /KUBERNETES
 
 # IGNITE
-install-weaveworks-ignite:
-	curl -fLo ~/dotfiles/bin/ignite https://github.com/weaveworks/ignite/releases/download/v0.4.1/ignite
-	chmod +x ~/dotfiles/bin/ignite
-	# eliminate when ignite adds support for sudoer
-	sudo cp /home/slavko/dotfiles/bin/ignite /usr/local/bin
-remove-weaveworks-ignite:
-	# Force-remove all running VMs
-	sudo ignite ps -q | xargs sudo ignite rm -f
-	# Remove the data directory
-	sudo rm -r /var/lib/firecracker
-	# Remove the Ignite binary
-	rm ~/dotfiles/bin/ignite
-# /IGNITE
-
 workplace-init:
 	./workplace_init.sh
 
@@ -1000,20 +939,20 @@ init_simple:
 # exposes two commands: gext, gnome-extensions-cli
 
 install-console-ydotool:
-	curl -sLo ~/dotfiles/bin/ydotool https://github.com/ReimuNotMoe/ydotool/releases/download/$(shell curl -s https://api.github.com/repos/ReimuNotMoe/ydotool/releases/latest | grep tag_name | cut -d '"' -f 4)/ydotool-release-ubuntu-latest
+	curl -sLo ~/dotfiles/bin/ydotool https://github.com/ReimuNotMoe/ydotool/releases/download/$(shell curl -s $(GH_CURL) https://api.github.com/repos/ReimuNotMoe/ydotool/releases/latest | grep tag_name | cut -d '"' -f 4)/ydotool-release-ubuntu-latest
 	chmod +x ~/dotfiles/bin/ydotool
-	curl -sLo ~/dotfiles/bin/ydotoold https://github.com/ReimuNotMoe/ydotool/releases/download/$(shell curl -s https://api.github.com/repos/ReimuNotMoe/ydotool/releases/latest | grep tag_name | cut -d '"' -f 4)/ydotoold-release-ubuntu-latest
+	curl -sLo ~/dotfiles/bin/ydotoold https://github.com/ReimuNotMoe/ydotool/releases/download/$(shell curl -s $(GH_CURL) https://api.github.com/repos/ReimuNotMoe/ydotool/releases/latest | grep tag_name | cut -d '"' -f 4)/ydotoold-release-ubuntu-latest
 	chmod +x ~/dotfiles/bin/ydotoold
 
 install-gnome-extensions-manager:
-	pipx install gnome-extensions-cli --system-site-packages
+	pipx install --force gnome-extensions-cli --system-site-packages
 
 gnome-set-alttab-currentworkspaceonly:
 	gsettings set org.gnome.shell.app-switcher current-workspace-only true
 
 # https://extensions.gnome.org/extension/4709/another-window-session-manager/
 gnome-another-window-session-manager:  install-console-ydotool
-	sudo apt install gir1.2-gtop-2.0 libgtop2-dev
+	sudo $(APT_FRONTEND) apt install -y gir1.2-gtop-2.0 libgtop2-dev
 	gext install 4709
 
 # https://extensions.gnome.org/extension/355/status-area-horizontal-spacing/
@@ -1058,7 +997,7 @@ gnome-dash-to-dock:
 	curl -sLo /tmp/dash-to-dock/dashtodock.zip https://extensions.gnome.org/extension-data/dash-to-dockmicxgx.gmail.com.v68.shell-extension.zip
 	rm -rf  ~/.local/share/gnome-shell/extensions/dash-to-dock@micxgx.gmail.com
 	mkdir -p ~/.local/share/gnome-shell/extensions/dash-to-dock@micxgx.gmail.com
-	unzip /tmp/dash-to-dock/dashtodock.zip -d ~/.local/share/gnome-shell/extensions/dash-to-dock@micxgx.gmail.com/
+	unzip -o /tmp/dash-to-dock/dashtodock.zip -d ~/.local/share/gnome-shell/extensions/dash-to-dock@micxgx.gmail.com/
 	echo "Shell reload is required Alt+F2 r Enter"
 #	git clone https://github.com/micheleg/dash-to-dock.git /tmp/dash-to-dock
 #	cd /tmp/dash-to-dock && git checkout origin/tmp/gnome-3.36 && make && make install
@@ -1077,7 +1016,7 @@ gnome-status-area-horizontal-spacing-prev:
 	mv /tmp/status-area-horizontal-spacing-gnome-shell-extension/status-area-horizontal-spacing@mathematical.coffee.gmail.com   ~/.local/share/gnome-shell/extensions/status-area-horizontal-spacing@mathematical.coffee.gmail.com
 
 gnome-shell-system-monitor:
-#	sudo apt install gir1.2-gtop-2.0 gir1.2-nm-1.0 gir1.2-clutter-1.0 gnome-system-monitor
+#	sudo $(APT_FRONTEND) apt install gir1.2-gtop-2.0 gir1.2-nm-1.0 gir1.2-clutter-1.0 gnome-system-monitor
 	rm -rf /tmp/gnome-shell-system-monitor-applet
 	git clone https://github.com/paradoxxxzero/gnome-shell-system-monitor-applet.git /tmp/gnome-shell-system-monitor-applet
 	rm -rf ~/.local/share/gnome-shell/extensions/system-monitor@paradoxxx.zero.gmail.com
@@ -1114,6 +1053,7 @@ zsh-fzf:
 
 # +plugins=(... alias-tips)
 zsh-alias-tips:
+	rm -rf ~/.oh-my-zsh/custom/plugins/alias-tips || true
 	git clone https://github.com/djui/alias-tips.git ~/.oh-my-zsh/custom/plugins/alias-tips
 
 # +plugins=( ... git-extra-commands )
@@ -1124,44 +1064,36 @@ zsh-git-extra-commands:
 
 # TERRAFORM
 
-install-terraform-ing:
-	gem install terraforming
-
 install-terraform-terraspace:
-	gem install terraspace
+	gem-install terraspace
 
 #https://github.com/GoogleCloudPlatform/terraformer
 install-terraformer:
-	curl -LO https://github.com/GoogleCloudPlatform/terraformer/releases/download/$(shell curl -s https://api.github.com/repos/GoogleCloudPlatform/terraformer/releases/latest | grep tag_name | cut -d '"' -f 4)/terraformer-all-linux-amd64
+	curl -LO https://github.com/GoogleCloudPlatform/terraformer/releases/download/$(shell curl -s $(GH_CURL) https://api.github.com/repos/GoogleCloudPlatform/terraformer/releases/latest | grep tag_name | cut -d '"' -f 4)/terraformer-all-linux-amd64
 	chmod +x terraformer-all-linux-amd64
 	mv terraformer-all-linux-amd64 ~/dotfiles/bin/terraformer
 	chmod +x ~/dotfiles/bin/terraformer
 
-	curl -LO https://github.com/GoogleCloudPlatform/terraformer/releases/download/$(shell curl -s https://api.github.com/repos/GoogleCloudPlatform/terraformer/releases/latest | grep tag_name | cut -d '"' -f 4)/terraformer-google-linux-amd64
+	curl -LO https://github.com/GoogleCloudPlatform/terraformer/releases/download/$(shell curl -s $(GH_CURL) https://api.github.com/repos/GoogleCloudPlatform/terraformer/releases/latest | grep tag_name | cut -d '"' -f 4)/terraformer-google-linux-amd64
 	chmod +x terraformer-google-linux-amd64
 	mv terraformer-google-linux-amd64 ~/dotfiles/bin/terraformer_google
 	chmod +x ~/dotfiles/bin/terraformer_google
 
-	curl -LO https://github.com/GoogleCloudPlatform/terraformer/releases/download/$(shell curl -s https://api.github.com/repos/GoogleCloudPlatform/terraformer/releases/latest | grep tag_name | cut -d '"' -f 4)/terraformer-aws-linux-amd64
+	curl -LO https://github.com/GoogleCloudPlatform/terraformer/releases/download/$(shell curl -s $(GH_CURL) https://api.github.com/repos/GoogleCloudPlatform/terraformer/releases/latest | grep tag_name | cut -d '"' -f 4)/terraformer-aws-linux-amd64
 	chmod +x terraformer-aws-linux-amd64
 	mv terraformer-aws-linux-amd64 ~/dotfiles/bin/terraformer_aws
 	chmod +x ~/dotfiles/bin/terraformer_aws
 
-	curl -LO https://github.com/GoogleCloudPlatform/terraformer/releases/download/$(shell curl -s https://api.github.com/repos/GoogleCloudPlatform/terraformer/releases/latest | grep tag_name | cut -d '"' -f 4)/terraformer-kubernetes-linux-amd64
+	curl -LO https://github.com/GoogleCloudPlatform/terraformer/releases/download/$(shell curl -s $(GH_CURL) https://api.github.com/repos/GoogleCloudPlatform/terraformer/releases/latest | grep tag_name | cut -d '"' -f 4)/terraformer-kubernetes-linux-amd64
 	chmod +x terraformer-kubernetes-linux-amd64
 	mv terraformer-kubernetes-linux-amd64 ~/dotfiles/bin/terraformer_kubernetes
 	chmod +x ~/dotfiles/bin/terraformer_kubernetes
 
 install-terraform-docs:
-	curl -sLo /tmp/terraform-docs.tar.gz https://github.com/terraform-docs/terraform-docs/releases/download/$(shell curl -s https://api.github.com/repos/terraform-docs/terraform-docs/releases/latest | grep tag_name | cut -d '"' -f 4)/terraform-docs-$(shell curl -s https://api.github.com/repos/terraform-docs/terraform-docs/releases/latest | grep tag_name | cut -d '"' -f 4)-linux-amd64.tar.gz
+	curl -sLo /tmp/terraform-docs.tar.gz https://github.com/terraform-docs/terraform-docs/releases/download/$(shell curl -s $(GH_CURL) https://api.github.com/repos/terraform-docs/terraform-docs/releases/latest | grep tag_name | cut -d '"' -f 4)/terraform-docs-$(shell curl -s $(GH_CURL) https://api.github.com/repos/terraform-docs/terraform-docs/releases/latest | grep tag_name | cut -d '"' -f 4)-linux-amd64.tar.gz
 	tar -xvzf /tmp/terraform-docs.tar.gz -C /tmp
 	cp /tmp/terraform-docs ~/dotfiles/bin
 	chmod +x ~/dotfiles/bin/terraform-docs
-
-install-terraform-virtualbox-bridge:
-	go get github.com/terra-farm/terraform-provider-virtualbox
-	mkdir -p ~/.terraform.d/plugins
-	cp $(GOPATH)/bin/terraform-provider-virtualbox ~/.terraform.d/plugins
 
 install-terraform-tfschema:
 	curl -sLo /tmp/tfschema.tar.gz https://github.com/minamijoyo/tfschema/releases/download/v0.3.0/tfschema_0.3.0_linux_amd64.tar.gz
@@ -1176,12 +1108,9 @@ install-terraform-infracost:
 	chmod +x ~/dotfiles/bin/infracost
 
 # interactive d3js-graphviz visualization for terraform graph (beta)
-install-terraform-blast:
-	pip install blastradius
-
 install-tflint:
-	curl -sLo /tmp/tflint.zip https://github.com/terraform-linters/tflint/releases/download/$(shell curl -s https://api.github.com/repos/terraform-linters/tflint/releases/latest | grep tag_name | cut -d '"' -f 4)/tflint_linux_amd64.zip
-	cd /tmp && unzip tflint.zip
+	curl -sLo /tmp/tflint.zip https://github.com/terraform-linters/tflint/releases/download/$(shell curl -s $(GH_CURL) https://api.github.com/repos/terraform-linters/tflint/releases/latest | grep tag_name | cut -d '"' -f 4)/tflint_linux_amd64.zip
+	cd /tmp && unzip -o tflint.zip
 	mv /tmp/tflint ~/dotfiles/bin
 	chmod +x ~/dotfiles/bin/tflint
 # /TERRAFORM
@@ -1190,40 +1119,19 @@ install-tflint:
 # HASHICORP
 install-hashicorp-vault:
 	curl -sLo ~/dotfiles/bin/vault.zip "https://releases.hashicorp.com/vault/1.0.1/vault_1.0.1_linux_amd64.zip"
-	cd ~/dotfiles/bin/ && unzip vault.zip && chmod +x vault && rm vault.zip
-
-install-hashicorp-terraform011:
-	curl -sLo ~/tmp/terraform.zip "https://releases.hashicorp.com/terraform/0.11.14/terraform_0.11.14_linux_amd64.zip"
-	cd ~/tmp/ && unzip terraform.zip && mv terraform terraform011 && chmod +x terraform011 && rm terraform.zip && mv terraform011 ~/dotfiles/bin/
-
-
-install-hashicorp-terraform012:
-	curl -sLo ~/tmp/terraform.zip "https://releases.hashicorp.com/terraform/0.12.29/terraform_0.12.29_linux_amd64.zip"
-	cd ~/tmp/ && unzip terraform.zip && mv terraform terraform012 && chmod +x terraform012 && rm terraform.zip && mv terraform012 ~/dotfiles/bin/
-
-install-hashicorp-terraform013:
-	curl -sLo ~/tmp/terraform.zip "https://releases.hashicorp.com/terraform/0.13.5/terraform_0.13.5_linux_amd64.zip"
-	cd ~/tmp/ && unzip terraform.zip && mv terraform terraform013 && chmod +x terraform013 && rm terraform.zip && mv terraform013 ~/dotfiles/bin/
-
-install-hashicorp-terraform014:
-	curl -sLo ~/tmp/terraform.zip "https://releases.hashicorp.com/terraform/0.14.5/terraform_0.14.5_linux_amd64.zip"
-	cd ~/tmp/ && unzip terraform.zip && mv terraform terraform014 && chmod +x terraform014 && rm terraform.zip && mv terraform013 ~/dotfiles/bin/
-
-install-hashicorp-terraform100:
-	curl -sLo ~/tmp/terraform.zip "https://releases.hashicorp.com/terraform/1.0.8/terraform_1.0.8_linux_amd64.zip"
-	cd ~/tmp/ && unzip terraform.zip && mv terraform terraform100 && chmod +x terraform100 && rm terraform.zip && mv terraform100 ~/dotfiles/bin/
+	cd ~/dotfiles/bin/ && unzip -o vault.zip && chmod +x vault && rm vault.zip
 
 install-hashicorp-terraform:
-	curl -sLo ~/tmp/terraform.zip "https://releases.hashicorp.com/terraform/1.0.8/terraform_1.0.11_linux_amd64.zip"
-	cd ~/tmp/ && unzip terraform.zip && chmod +x terraform && rm terraform.zip && mv terraform ~/dotfiles/bin/
+	curl -sLo /tmp/terraform.zip "https://releases.hashicorp.com/terraform/1.0.11/terraform_1.0.11_linux_amd64.zip"
+	cd /tmp/ && unzip -o terraform.zip && chmod +x terraform && rm terraform.zip && mv terraform ~/dotfiles/bin/
 
 install-hashicorp-packer:
 	curl -sLo ~/dotfiles/bin/packer.zip "https://releases.hashicorp.com/packer/1.16.0/packer_1.16.0_linux_amd64.zip"
-	cd ~/dotfiles/bin/ && unzip packer.zip && chmod +x packer && rm packer.zip
+	cd ~/dotfiles/bin/ && unzip -o packer.zip && chmod +x packer && rm packer.zip
 
 install-hashicorp-vagrant:
 	curl -sLo ~/dotfiles/bin/vagrant.zip "https://releases.hashicorp.com/vagrant/2.4.9/vagrant_2.4.9_linux_amd64.zip"
-	cd ~/dotfiles/bin/ && unzip -o vagrant.zip && chmod +x vagrant && rm vagrant.zip
+	cd ~/dotfiles/bin/ && unzip -o -o vagrant.zip && chmod +x vagrant && rm vagrant.zip
 
 
 #/HASHICORP
@@ -1249,6 +1157,7 @@ go-eg:
 # JAVA
 
 install-jenv:
+	rm -rf ~/.jenv || true
 	git clone https://github.com/gcuisinier/jenv.git ~/.jenv
 	echo "================================================="
 	echo "Restart session, than once you have jenv"
@@ -1304,44 +1213,38 @@ install-aws-s5cmd:
 	cp /tmp/s5cmd ~/dotfiles/bin
 	chmod +x ~/dotfiles/bin/s5cmd
 
-install-aws-awless:
-	curl -sLo /tmp/awless.tar.gz https://github.com/wallix/awless/releases/download/v0.1.11/awless-linux-amd64.tar.gz
-	tar -xvzf /tmp/awless.tar.gz -C ~/dotfiles/bin
-	chmod +x ~/dotfiles/bin/awless
-
-# https://docs.aws.amazon.com/cli/latest/userguide/install-cliv2.html
 install-aws-cli:
 	curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "/tmp/awscliv2.zip"
-	cd /tmp && unzip awscliv2.zip
+	cd /tmp && unzip -o awscliv2.zip
 	cd /tmp && sudo ./aws/install --bin-dir /usr/local/bin --install-dir /usr/local/aws-cli --update
 
 install-aws-sam:
 	@echo "Installing AWS SAM CLI..."
 	mkdir -p /tmp/sam-installation
 	curl -L https://github.com/aws/aws-sam-cli/releases/latest/download/aws-sam-cli-linux-x86_64.zip -o /tmp/sam-installation/aws-sam-cli.zip
-	unzip /tmp/sam-installation/aws-sam-cli.zip -d /tmp/sam-installation
-	sudo /tmp/sam-installation/install
+	unzip -o /tmp/sam-installation/aws-sam-cli.zip -d /tmp/sam-installation
+	sudo /tmp/sam-installation/install --update
 	rm -rf /tmp/sam-installation
 	@echo "Verifying installation..."
 	sam --version
 
 install-ovh-nova:
-	sudo pip install python-openstackclient
+	pipx install --force python-openstackclient
 
 # https://console.aws.amazon.com/cloudformation/designer
 # https://github.com/awslabs/aws-cfn-template-flip
 install-aws-cfn-template-flip:
-	sudo pip3 install cfn-flip
+	pipx install --force cfn-flip
 
 # https://github.com/salesforce/cloudsplaining
 # eval "$(_CLOUDSPLAINING_COMPLETE=source_zsh cloudsplaining)"
 install-aws-salesforce-cloudplaining:
-	pip3 install --user cloudsplaining
+	pipx install --force cloudsplaining
 
 # https://github.com/salesforce/policy_sentry
 # eval "$(_POLICY_SENTRY_COMPLETE=source_zsh policy_sentry)"
 install-aws-salesforce-policy-sentry:
-	pip3 install --user policy_sentry
+	pipx install --force policy_sentry
 	echo "consider local initialization with 'policy_sentry initialize'"
 
 install-digitalocean-cli:
@@ -1352,13 +1255,6 @@ install-digitalocean-cli:
 
 # ESXI
 # https://github.com/softasap/esxi-vm
-install-esxi-tools:
-	curl -sLo ~/dotfiles/bin/esxi-vm-create https://raw.githubusercontent.com/softasap/esxi-vm/master/esxi-vm-create
-	chmod +x ~/dotfiles/bin/esxi-vm-create
-	curl -sLo ~/dotfiles/bin/esxi-vm-destroy https://github.com/softasap/esxi-vm/blob/master/esxi-vm-destroy
-	chmod +x ~/dotfiles/bin/esxi-vm-destroy
-	curl -sLo ~/dotfiles/bin/esxi_vm_functions.py https://raw.githubusercontent.com/softasap/esxi-vm/master/esxi_vm_functions.py
-
 install-esxi-govc:
 	curl -L https://github.com/vmware/govmomi/releases/download/v0.21.0/govc_linux_amd64.gz | gunzip > ~/dotfiles/bin/govc
 # /ESXI
@@ -1367,7 +1263,7 @@ fonts-swiss-knife: fonts-init fonts-awesome-terminal-fonts
 	mkdir -p ~/.fonts
 
 fonts-init:
-	sudo apt install fontconfig
+	sudo $(APT_FRONTEND) apt install -y fontconfig
 
 fonts-install-powerline:
 	wget https://github.com/powerline/powerline/raw/develop/font/PowerlineSymbols.otf && \
@@ -1441,7 +1337,7 @@ z-clean-downloads:
 # LAPTOP
 # Free terminal based CPU monitoring tool for Linux
 throttling-stui:
-	sudo pip install s-tui
+	pipx install --force s-tui
 
 install-vmware-ovftool:
 	curl -sLo /tmp/ovftool.bundle https://raw.githubusercontent.com/smarunich/avitoolbox/master/files/VMware-ovftool-4.3.0-7948156-lin.x86_64.bundle
@@ -1457,7 +1353,7 @@ install-mitmproxy-org:
 
 install-screenshot-tool:
 	curl -sLo /tmp/ksnip.deb https://github.com/ksnip/ksnip/releases/download/v1.8.0/ksnip-1.8.0.deb
-	sudo apt install /tmp/ksnip.deb
+	sudo $(APT_FRONTEND) apt install -y /tmp/ksnip.deb
 
 # /LAPTOP
 
@@ -1469,20 +1365,20 @@ install-aws-sam-cli:
 	mkdir -p /tmp/aws-sam-cli
 	curl -sLo /tmp/aws-sam-cli/aws-sam-cli.zip https://github.com/aws/aws-sam-cli/releases/latest/download/aws-sam-cli-linux-x86_64.zip
 	mkdir -p ~/apps/aws-sam-cli
-	unzip /tmp/aws-sam-cli/aws-sam-cli.zip -d ~/apps/aws-sam-cli/
-	cd ~/apps/aws-sam-cli/ && sudo ./install
+	unzip -o /tmp/aws-sam-cli/aws-sam-cli.zip -d ~/apps/aws-sam-cli/
+	cd ~/apps/aws-sam-cli/ && sudo ./install --update
 
 #https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-install-plugin.html#install-plugin-linux
 install-aws-session-manager-plugin:
 	curl "https://s3.amazonaws.com/session-manager-downloads/plugin/latest/ubuntu_64bit/session-manager-plugin.deb" -o "/tmp/session-manager-plugin.deb"
-	sudo dpkg -i session-manager-plugin.deb
+	sudo dpkg -i /tmp/session-manager-plugin.deb
 
 # /AWS
 
 # SECURITY
 
 sec-nmap-sandmap:
-	sudo apt-get install proxychains
+	sudo $(APT_FRONTEND) apt-get install -y proxychains
 	rm -rf /tmp/sandmap && cd /tmp && git clone --recursive https://github.com/trimstray/sandmap
 	cd /tmp/sandmap && sudo ./setup.sh install
 	echo use sandmap
@@ -1504,7 +1400,7 @@ sec-steampipe:
 
 # https://www.mkdocs.org/
 install-mkdocs:
-	pip install mkdocs
+	pipx install --force mkdocs
 
 # Small markdown to confluence
 install-confluence-mark:
@@ -1516,20 +1412,6 @@ install-confluence-mark:
 #/ DOCUMENTATION
 
 # GARBAGE
-
-install-traefik1:
-	curl -sLo ~/dotfiles/bin/traefik1 https://github.com/containous/traefik/releases/download/v1.7.19/traefik_linux-amd64
-	chmod +x ~/dotfiles/bin/traefik1
-
-install-traefik:
-	curl -sLo /tmp/traefik2.tar.gz https://github.com/containous/traefik/releases/download/v2.1.1/traefik_v2.1.1_linux_amd64.tar.gz
-	tar -xvzf /tmp/traefik2.tar.gz -C /tmp
-	mv /tmp/traefik ~/dotfiles/bin/traefik
-	chmod +x ~/dotfiles/bin/traefik
-
-# / GARBAGE
-
-# PHP
 
 install-phpmd:
 	curl -sLo ~/dotfiles/bin/phpmd https://phpmd.org/static/latest/phpmd.phar
@@ -1558,7 +1440,7 @@ install-dbtools-schemaspy:
 
 install-dbtools-dbml-cli-npm:
 	which npm
-	npm install -g @dbml/cli
+	sudo npm install -g @dbml/cli
 	@echo dbml2sql schema.dbml
 	@echo dbml2sql schema.dbml --mysql
 	@echo "dbml2sql <path-to-dbml-file> [--mysql|--postgres] [-o|--out-file <output-filepath>]"
@@ -1579,10 +1461,10 @@ install-borg:
 
 # https://vorta.borgbase.com/
 install-borg-ui-vorta:
-	sudo pip3 install vorta
+	pipx install --force vorta
 
 install-borg-borgmatic:
-	pip3 install --upgrade ntfy[pid,emoji,xmpp,telegram,instapush,slack,rocketchat]
+	pipx install --force "ntfy[pid,emoji,telegram,instapush,slack,rocketchat]"
 
 # security
 
@@ -1595,7 +1477,7 @@ install-rengine:
 # https://blog.sleeplessbeastie.eu/2015/03/02/how-to-verify-installed-packages/
 # https://www.tecmint.com/install-rootkit-hunter-scan-for-rootkits-backdoors-in-linux/
 install-base-security:
-	sudo apt-get install lynis debian-goodies needrestart debsums debsecan rkhunter
+	sudo $(APT_FRONTEND) apt-get install -y lynis debian-goodies needrestart debsums debsecan rkhunter
 
 # /security
 
@@ -1604,30 +1486,32 @@ install-base-security:
 install-misc-swagen:
 	rm -rf /tmp/swagen || true
 	mkdir -p /tmp/swagen
-	git clone git@github.com:minitauros/swagen.git /tmp/swagen
+	git clone https://github.com/minitauros/swagen.git /tmp/swagen
 	cd /tmp/swagen && go build -o ~/dotfiles/bin/swagen main.go
 
 install-misc-albert-source:
+	# build deps per upstream (Qt6 >= 6.4, QCoro6, cmake >= 3.26); parallel
+	# build so the compile fits the suite's per-target timeout
+	# build deps verbatim from upstream .docker/ubuntu.Dockerfile (24.04)
+	sudo $(APT_FRONTEND) apt-get install --no-install-recommends -y ccache cmake g++ libarchive-dev libgl1-mesa-dev libglvnd-dev libqalculate-dev libqt6opengl6-dev libqt6sql6-sqlite libqt6svg6-dev libxml2-utils make pkg-config python3-dev qcoro-qt6-dev qt6-base-dev qt6-l10n-tools qt6-scxml-dev qt6-tools-dev qt6-tools-dev-tools qtkeychain-qt6-dev ninja-build
 	rm -rf $(HOME)/albert
-	cd $(HOME) && git clone --recursive https://github.com/albertlauncher/albert.git
-	cd $(HOME)/albert
-	mkdir -p albert-build
-	cd albert-build
-	cmake ../albert -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Debug
-	make
-	echo "Consider installing plugins from  https://github.com/bergercookie/awesome-albert-plugins"
+	git clone --depth 1 --recursive https://github.com/albertlauncher/albert.git $(HOME)/albert
+	cmake -B $(HOME)/albert/build -S $(HOME)/albert -DCMAKE_BUILD_TYPE=Release -GNinja
+	cmake --build $(HOME)/albert/build --parallel $$(nproc)
+	echo "Binary at $(HOME)/albert/build — plugins: https://github.com/bergercookie/awesome-albert-plugins"
 
 install-misc-albert-plugins:
+	rm -rf ~/.local/share/albert/org.albert.extension.python/modules || true
 	git clone https://github.com/bergercookie/awesome-albert-plugins.git ~/.local/share/albert/org.albert.extension.python/modules
 
 # https://software.opensuse.org/download.html?project=home:manuelschneid3r&package=albert
 # copy blocks from ^^
 # known hack curl -fsSL https://build.opensuse.org/projects/home:manuelschneid3r/signing_keys/download?kind=gpg | gpg --dearmor > /etc/apt/trusted.gpg.d/home_manuelschneid3r.gpg
 install-misc-albert-deb:
-	echo 'deb http://download.opensuse.org/repositories/home:/manuelschneid3r/xUbuntu_22.04/ /' | sudo tee /etc/apt/sources.list.d/home:manuelschneid3r.list
-	curl -fsSL https://download.opensuse.org/repositories/home:manuelschneid3r/xUbuntu_22.04/Release.key | gpg --dearmor | sudo tee /etc/apt/trusted.gpg.d/home_manuelschneid3r.gpg > /dev/null
+	echo 'deb http://download.opensuse.org/repositories/home:/manuelschneid3r/xUbuntu_24.04/ /' | sudo tee /etc/apt/sources.list.d/home:manuelschneid3r.list
+	curl -fsSL https://download.opensuse.org/repositories/home:manuelschneid3r/xUbuntu_24.04/Release.key | gpg --dearmor | sudo tee /etc/apt/trusted.gpg.d/home_manuelschneid3r.gpg > /dev/null
 	sudo apt update
-	sudo apt install albert
+	sudo $(APT_FRONTEND) apt install -y albert
 	echo "Consider installing plugins from  https://github.com/bergercookie/awesome-albert-plugins"
 
 install-misc-youtube-dl:
@@ -1647,36 +1531,27 @@ install-misc-cadvisor:
 
 
 # https://github.com/CoatiSoftware/Sourcetrail
-install-sourcetrail:
-	curl -sLo /tmp/sourcetrail.tar.gz https://github.com/CoatiSoftware/Sourcetrail/releases/download/2021.1.30/Sourcetrail_2021_1_30_Linux_64bit.tar.gz
-	tar -xvzf /tmp/sourcetrail.tar.gz -C /tmp
-	mv /tmp/Sourcetrail $(HOME)/apps
-	ln -f -s $(HOME)/apps/Sourcetrail/Sourcetrail.sh $(HOME)/dotfiles/bin/sourcetrail
-
-# DATABASE helpers
-
-#https://github.com/dbcli/pgcli
 install-db-postgres-pgcli:
-	pip3 install --user -U pgcli
+	pipx install --force pgcli
 	echo "Usage: pgcli DBURI"
 
 install-db-mysql-mycli:
-	pip3 install --user mycli
+	pipx install --force mycli
 
 # https://github.com/hatarist/clickhouse-cli
 install-db-cli-clickhouse:
-	pip3 install --user clickhouse-cli
+	pipx install --force clickhouse-cli
 
+CHTAG = $(shell curl -s $(GH_CURL) https://api.github.com/repos/ClickHouse/ClickHouse/releases/latest | sed -n 's/.*"tag_name": *"\(v[^"]*\)".*/\1/p')
+CHVER = $(subst -stable,,$(subst v,,$(CHTAG)))
 install-db-cli-clickhouse-native:
-	sudo apt-get install apt-transport-https ca-certificates dirmngr
-	sudo apt-key adv --keyserver hkp://keyserver.ubuntu.com:80 --recv E0C56BD4
-
-	echo "deb https://repo.clickhouse.tech/deb/stable/ main/" | sudo tee /etc/apt/sources.list.d/clickhouse.list
-	sudo apt-get update
-	sudo apt-get install -y clickhouse-client
-	echo "Native client:"
-	which clickhouse-client
-	echo "To install server:  clickhouse-server followed by  sudo service clickhouse-server start"
+	# packages.clickhouse.com 403s from some networks and the legacy apt-key
+	# repo is dead; install the official debs from GitHub releases instead.
+	sudo $(APT_FRONTEND) apt-get install -y curl
+	curl -fsSL -o /tmp/clickhouse-common-static.deb "https://github.com/ClickHouse/ClickHouse/releases/download/$(CHTAG)/clickhouse-common-static_$(CHVER)_amd64.deb"
+	curl -fsSL -o /tmp/clickhouse-client.deb "https://github.com/ClickHouse/ClickHouse/releases/download/$(CHTAG)/clickhouse-client_$(CHVER)_amd64.deb"
+	sudo $(APT_FRONTEND) apt-get install -y /tmp/clickhouse-common-static.deb /tmp/clickhouse-client.deb
+	clickhouse-client --version
 
 testssl:
 	git clone --depth 1 git@github.com:drwetter/testssl.sh.git $(HOME)/dotfiles/bin/testssl
@@ -1688,7 +1563,7 @@ install-queue-plumber:
 
 install-bitwarden-cli:
 	curl -sLo /tmp/bw.zip "https://vault.bitwarden.com/download/?app=cli&platform=linux"
-	unzip /tmp/bw.zip -d ~/dotfiles/bin
+	unzip -o /tmp/bw.zip -d ~/dotfiles/bin
 	chmod +x ~/dotfiles/bin/bw
 
 # http://www.ddcutil.com/
@@ -1698,14 +1573,14 @@ install-bitwarden-cli:
 # set bright
 # sudo ddcutil setvcp 10 70
 install-ddcutil:
-	sudo apt install ddcutil
+	sudo $(APT_FRONTEND) apt install -y ddcutil
 
 install-asdf:
 	git clone https://github.com/asdf-vm/asdf.git ~/.asdf --branch v0.10.2
 
 # https://github.com/johannesjo/linux-window-session-manager
 install-lwsm:
-	npm install -g linux-window-session-manager
+	sudo npm install -g linux-window-session-manager
 #
 
 install-docker-compose:
@@ -1728,8 +1603,15 @@ update-open-ssl:
 	sudo make install
 
 install-komiser:
-	curl -sLo ~/dotfiles/bin/komiser https://cli.komiser.io/latest/komiser_Linux_x86_64
+	curl -sLo ~/dotfiles/bin/komiser https://github.com/mlabouardy/komiser/releases/latest/download/komiser_Linux_x86_64
 	chmod +x ~/dotfiles/bin/komiser
+
+# https://code.visualstudio.com/docs/setup/linux
+install-vscode:
+	curl -fsSL "https://packages.microsoft.com/keys/microsoft.asc" | sudo gpg --dearmor --yes -o /usr/share/keyrings/microsoft.gpg
+	echo "deb [signed-by=/usr/share/keyrings/microsoft.gpg] https://packages.microsoft.com/repos/code stable main" | sudo tee /etc/apt/sources.list.d/vscode.list
+	sudo $(APT_FRONTEND) apt-get update
+	sudo $(APT_FRONTEND) apt-get install -y code
 
 # https://github.com/prometheus-community/vscode-promql
 install-vscode-promql:
@@ -1776,7 +1658,7 @@ install-gitcrypt:
 	@echo sudo cp ~/dotfiles/bin/libcrypto.so.1.1 /usr/lib/x86_64-linux-gnu
 
 install-hetzner-cli:
-	curl -sLo /tmp/hetzner.tar.gz https://github.com/hetznercloud/cli/releases/download/v$(shell curl -s https://api.github.com/repos/hetznercloud/cli/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)/hcloud-linux-amd64.tar.gz
+	curl -sLo /tmp/hetzner.tar.gz https://github.com/hetznercloud/cli/releases/download/v$(shell curl -s $(GH_CURL) https://api.github.com/repos/hetznercloud/cli/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)/hcloud-linux-amd64.tar.gz
 	tar -xvzf /tmp/hetzner.tar.gz -C /tmp
 	mv /tmp/hcloud ~/dotfiles/bin/
 	chmod +x ~/dotfiles/bin/hcloud
@@ -1788,72 +1670,69 @@ install-local-webhook:
 	chmod +x ~/dotfiles/bin/webhook
 
 install-gilt:
-	curl -sLo ~/dotfiles/bin/gilt https://github.com/retr0h/gilt/releases/download/v$(shell curl -s https://api.github.com/repos/retr0h/gilt/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)/gilt_2.2.4_linux_amd64
+	curl -sLo ~/dotfiles/bin/gilt https://github.com/retr0h/gilt/releases/download/v$(shell curl -s $(GH_CURL) https://api.github.com/repos/retr0h/gilt/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)/gilt_2.2.4_linux_amd64
 	chmod +x ~/dotfiles/bin/gilt
 
-install-zed:
-	ln -s ~/apps/zed.app/bin/zed ~/dotfiles/bin/zed
-
 install-pipx:
-	sudo apt install pipx
+	sudo $(APT_FRONTEND) apt install -y pipx
 	pipx ensurepath
 
 install-pipx-pgcli:
-	pipx install pgcli
+	pipx install --force pgcli
 
 install-pipx-poetry:
-	pipx install poetry
+	pipx install --force poetry
 	pipx inject poetry "poetry-plugin-export"
 	pipx inject poetry "poetry-plugin-shell"
 
 install-pipx-papermill:
-	pipx install papermill
+	pipx install --force papermill
 
 install-pipx-autorandr:
-	pipx install autorandr
+	pipx install --force autorandr
 
 install-pipx-glances:
-	pipx install glances
+	pipx install --force glances
 
 install-pipx-pre-commit:
-	pipx install pre-commit
+	pipx install --force pre-commit
 
 install-pipx-nbdime:
-	pipx install nbdime
+	pipx install --force nbdime
 
 install-pipx-nbstripout:
-	pipx install nbstripout
+	pipx install --force nbstripout
 
 install-pipx-nitrokeyapp:
-	pipx install nitrokeyapp
+	pipx install --force nitrokeyapp
 
 install-pipx-open-webui:
-	pipx install open-webui
+	pipx install --force open-webui
 
 install-pipx-pynitrokey:
-	pipx install pynitrokey
+	pipx install --force pynitrokey
 
 install-pipx-uv:
-	pipx install uv
+	pipx install --force uv
 
 install-pipx-adr:
-	pipx install adr-tools-python
+	pipx install --force adr-tools-python
 
 dotfiles-set-git-remote:
 	git remote set-url origin git@github.com:Voronenko/dotfiles.git
 
 install-solidtime-client:
-	@LATEST_TAG=$$(curl -s https://api.github.com/repos/solidtime-io/solidtime-desktop/releases/latest \
+	@LATEST_TAG=$$(curl -s $(GH_CURL) https://api.github.com/repos/solidtime-io/solidtime-desktop/releases/latest \
 		| grep tag_name | cut -d '"' -f 4); \
 	URL="https://github.com/solidtime-io/solidtime-desktop/releases/download/$${LATEST_TAG}/solidtime-amd64.deb"; \
 	echo "Latest Solidtime Desktop version: $${LATEST_TAG}"; \
 	echo "Download URL: $${URL}"; \
-	read -p "Install Solidtime Desktop $${LATEST_TAG}? [y/N] " ans; \
+	if [ "$${SOLIDTIME_AUTOINSTALL:-0}" = "1" ]; then ans=y; else read -p "Install Solidtime Desktop $${LATEST_TAG}? [y/N] " ans; fi; \
 	if [ "$$ans" = "y" ] || [ "$$ans" = "Y" ]; then \
 		echo "Downloading…"; \
 		curl -sLo /tmp/solidtime.deb "$${URL}"; \
 		echo "Installing…"; \
-		sudo dpkg -i /tmp/solidtime.deb; \
+		sudo apt install -y /tmp/solidtime.deb; \
 	else \
 		echo "Canceled."; \
 	fi
@@ -1861,7 +1740,7 @@ install-solidtime-client:
 install-kitty-terminal:
 	./config/kitty/get_kitty_terminal.sh
 	ln -sf ~/.local/kitty.app/bin/kitty ~/.local/kitty.app/bin/kitten ~/.local/bin/ || echo "Link exists?"
-	cp ~/.local/kitty.app/share/applications/kitty.desktop ~/.local/share/applications/
+	rm -f ~/.local/share/applications && mkdir -p ~/.local/share/applications && cp ~/.local/kitty.app/share/applications/kitty.desktop ~/.local/share/applications/
 	sed -i "s|Icon=kitty|Icon=$(shell readlink -f ~)/.local/kitty.app/share/icons/hicolor/256x256/apps/kitty.png|g" ~/.local/share/applications/kitty*.desktop
 	sed -i "s|Exec=kitty|Exec=$(shell readlink -f ~)/.local/kitty.app/bin/kitty|g" ~/.local/share/applications/kitty*.desktop
 upgrade-kitty-terminal:
@@ -1871,7 +1750,7 @@ upgrade-kitty-terminal:
 
 install-ai-goose:
 	@set -e; \
-	LATEST_TAG="$$(curl -fsSL https://api.github.com/repos/block/goose/releases/latest \
+	LATEST_TAG="$$(curl -fsSL $(GH_CURL) https://api.github.com/repos/block/goose/releases/latest \
 		| sed -n 's/.*"tag_name":[[:space:]]*"\([^"]*\)".*/\1/p')"; \
 	echo "Latest goose release: $$LATEST_TAG"; \
 	echo "Downloading installer..."; \
@@ -1886,7 +1765,7 @@ install-ai-goose:
 install-desktop-ai-goose:
 	@set -e; \
 	echo "Detecting latest goose desktop release..."; \
-	RELEASE_JSON="$$(curl -fsSL https://api.github.com/repos/block/goose/releases/latest)"; \
+	RELEASE_JSON="$$(curl -fsSL $(GH_CURL) https://api.github.com/repos/block/goose/releases/latest)"; \
 	TAG="$$(echo "$$RELEASE_JSON" | sed -n 's/.*"tag_name":[[:space:]]*"\([^"]*\)".*/\1/p')"; \
 	DEB_URL="$$(echo "$$RELEASE_JSON" \
 		| sed -n 's/.*"browser_download_url":[[:space:]]*"\([^"]*goose_[^"]*_amd64\.deb\)".*/\1/p')"; \
@@ -1899,11 +1778,11 @@ install-desktop-ai-goose:
 	echo "Downloading $$DEB_FILE"; \
 	curl -fsSL "$$DEB_URL" -o "$$DEB_FILE"; \
 	echo "Installing goose desktop (requires sudo)..."; \
-	sudo dpkg -i "$$DEB_FILE"; \
+	sudo apt install -y "$$DEB_FILE"; \
 	echo "goose desktop installed successfully"
 
 install-ai-hf:
-	pipx install huggingface_hub
+	pipx install --force huggingface_hub
 
 install-cypher-shell:
 	curl -L -o /tmp/cypher-shell.deb https://dist.neo4j.org/cypher-shell/cypher-shell_5.26.20_all.deb
@@ -1913,17 +1792,19 @@ install-cypher-shell:
 	echo "These classes are in cypher-shell-5.26.20.jar. The directory containing the jar should be in the CLASSPATH variable in [/usr/]bin/cypher-shell."
 
 install-md-generation:
-	sudo apt install pandoc
+	sudo $(APT_FRONTEND) apt install -y pandoc
 	pipx-install pandoc-mermaid-filter
 	pipx-install  pandoc-plantuml-filter
-	npm install -g @mermaid-js/mermaid-cli
-	sudo apt install texlive-xetex
+	# puppeteer's chromium needs these shared libs on a bare 24.04 box
+	sudo $(APT_FRONTEND) apt install -y libnss3 libnspr4 libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 libpango-1.0-0 libcairo2
+	sudo npm install -g @mermaid-js/mermaid-cli
+	sudo $(APT_FRONTEND) apt install -y texlive-xetex
 
 install-node-bun:
 	@set -e; \
 	tmp_dir=$$(mktemp -d); \
 	curl -L https://github.com/oven-sh/bun/releases/latest/download/bun-linux-x64.zip -o $$tmp_dir/bun.zip; \
-	unzip -q $$tmp_dir/bun.zip -d $$tmp_dir; \
+	unzip -o -q $$tmp_dir/bun.zip -d $$tmp_dir; \
 	mv $$tmp_dir/bun-linux-x64/bun $$HOME/dotfiles/bin/bun; \
 	chmod +x $$HOME/dotfiles/bin/bun; \
 	rm -rf $$tmp_dir; \
@@ -1945,7 +1826,7 @@ install-ai-opencode:
 	curl -fsSL "$$url" -o "$$tmp/$$archive"; \
 	case "$$archive" in \
 		*.tar.gz) tar -xzf "$$tmp/$$archive" -C "$$tmp" ;; \
-		*.zip) unzip -q "$$tmp/$$archive" -d "$$tmp" ;; \
+		*.zip) unzip -o -q "$$tmp/$$archive" -d "$$tmp" ;; \
 	esac; \
 	mv "$$tmp/opencode" "$(CURDIR)/bin/opencode"; \
 	chmod +x "$(CURDIR)/bin/opencode"; \
@@ -1994,13 +1875,39 @@ install-ai-opencode:
 
 
 # Mermaid cli
-#npm install -g @mermaid-js/mermaid-cli
+#	npm install -g @mermaid-js/mermaid-cli
 
+
+# TESTING — molecule suite (tests/molecule/dotfiles): installs the selected
+# make targets on a VM (libvirt, cloud-image/ubuntu-24.04) and verifies each
+# produced binary. First run: cd tests && poetry install. Explicit
+# create/converge/verify sequence — no `molecule test` idempotence phase
+# (make targets re-download, they are not idempotent).
+molecule-dotfiles:
+	cd tests && poetry run molecule create -s dotfiles && poetry run molecule converge -s dotfiles && poetry run molecule verify -s dotfiles
+
+molecule-dotfiles-converge:
+	cd tests && poetry run molecule create -s dotfiles
+	cd tests && poetry run molecule converge -s dotfiles
+
+molecule-dotfiles-verify:
+	cd tests && poetry run molecule verify -s dotfiles
+
+molecule-dotfiles-destroy:
+	cd tests && poetry run molecule destroy -s dotfiles
+
+molecule-dotfiles-login:
+	cd tests && poetry run molecule login -s dotfiles
+
+# All-installs mode: static list first (installs helm/krew/pipx deps),
+# then every install-* target enumerated from this Makefile. Long run.
+molecule-dotfiles-all:
+	cd tests && DOTFILES_ALL_INSTALLS=1 poetry run molecule converge -s dotfiles && poetry run molecule verify -s dotfiles
 
 ### RETIRING
 
 #install-bito:
-#       curl -sLo /tmp/bito.tar.gz https://github.com/gitbito/CLI/releases/download/v$(shell curl -s https://api.github.com/repos/gitbito/CLI/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)/bito-linux-x86.tar.gz
+#       curl -sLo /tmp/bito.tar.gz https://github.com/gitbito/CLI/releases/download/v$(shell curl -s $(GH_CURL) https://api.github.com/repos/gitbito/CLI/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)/bito-linux-x86.tar.gz
 #       tar -xvzf /tmp/bito.tar.gz -C /tmp
 #       mv /tmp/bito-linux-x86 ~/dotfiles/bin/bito
 #       chmod +x ~/dotfiles/bin/bito

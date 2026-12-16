@@ -87,6 +87,27 @@ if [[ -z "$PACKAGE" ]]; then
     exit 1
 fi
 
+# Non-interactive mode (CI/test suites): PIPX_INSTALL_PYTHON holds either a
+# pyenv version name or an absolute python3 path; skips pyenv/fzf entirely.
+if [[ -n "${PIPX_INSTALL_PYTHON:-}" ]]; then
+    if [[ "$PIPX_INSTALL_PYTHON" = /* ]]; then
+        PYTHON_PATH="$PIPX_INSTALL_PYTHON"
+    else
+        PYTHON_PATH="${PYENV_ROOT:-$HOME/.pyenv}/versions/${PIPX_INSTALL_PYTHON}/bin/python3"
+    fi
+    if [[ ! -x "$PYTHON_PATH" ]]; then
+        echo -e "${RED}Error: python not found at ${PYTHON_PATH}${NC}" >&2
+        exit 1
+    fi
+    if ! command_exists pipx; then
+        echo -e "${RED}Error: pipx is required.${NC}" >&2
+        exit 1
+    fi
+    echo -e "${GREEN}Installing ${PACKAGE} with ${PYTHON_PATH}${NC}"
+    pipx install "${PACKAGE}" --python "${PYTHON_PATH}"
+    exit $?
+fi
+
 # Check dependencies
 check_dependencies
 

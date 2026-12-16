@@ -1,0 +1,66 @@
+---
+- name: Prepare system packages for the Makefile targets
+  hosts: all
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Install python for Ansible
+      ansible.builtin.raw: test -e /usr/bin/python3 || (apt-get update && apt-get install -y python3)
+      changed_when: false
+
+    - name: Gather facts
+      ansible.builtin.setup:
+
+    - name: Update apt cache once
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 86400
+
+    # Deliberately minimal: zsh/oh-my-zsh come from the repo's own init.sh,
+    # everything else the tested make targets need is installed by the
+    # targets themselves. Only shared prerequisites live here.
+    - name: Install shared bootstrap packages
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+        name:
+          - make
+          - git
+          - curl
+          - unzip
+          - zip
+          - xz-utils
+          - fontconfig
+          - pipx
+          - python3-pip
+          - python3-venv
+          - ruby-full
+          - nodejs
+          - npm
+          - default-jdk
+          - golang-go
+        state: present
+
+    # Fresh cloud images run unattended-upgrades at boot and hold the dpkg
+    # lock for minutes — every apt-based make target then fails or stalls.
+    - name: Disable unattended-upgrades and apt timers
+      ansible.builtin.systemd:
+        name: "{{ item }}"
+        state: stopped
+        enabled: false
+      loop:
+        - unattended-upgrades.service
+        - apt-daily.timer
+        - apt-daily-upgrade.timer
+      failed_when: false
+
+- name: Prepare user-level toolchains
+  hosts: all
+  become: false
+  tasks:
+    - name: Clone pyenv (expected by the repo's bin/pipx-install helper)
+      ansible.builtin.git:
+        repo: https://github.com/pyenv/pyenv.git
+        dest: "~/.pyenv"
+        depth: 1
+        update: false

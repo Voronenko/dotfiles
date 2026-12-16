@@ -215,5 +215,6 @@ startup.log
 *.swp
 terraformer-all-linux-amd64
 terraformer-google-linux-amd64
+.venv
 .vscode
 zshrc.local

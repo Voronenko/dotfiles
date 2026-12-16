@@ -6,7 +6,7 @@ set -euo pipefail
 command -v gem >/dev/null || { echo "gem not found" >&2; exit 127; }
 gem_home="$(gem env home)"
 if [ -w "$gem_home" ] || [ -w "$(dirname "$gem_home")" ]; then
-    exec gem "$@"
+    exec gem install "$@"
 else
-    exec sudo gem "$@"
+    exec sudo gem install "$@"
 fi

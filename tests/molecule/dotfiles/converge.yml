@@ -1,0 +1,174 @@
+---
+# Pushes this checkout (minus downloaded bin/ artifacts) into the VM,
+# runs the repo's own default bootstrap (init.sh, as bootstrap.sh does),
+# then exercises the selected make targets.
+- name: Converge — bootstrap dotfiles and run make targets
+  hosts: all
+  become: false
+  vars_files:
+    - make_targets.yml
+  vars:
+    # Repo root is one level above tests/, where the molecule project lives.
+    repo_root: "{{ playbook_dir }}/../../../"
+    # Token never lands in synced files or recipe text: fetched on the host,
+    # injected as env for the make loop only. Empty = unauthenticated.
+    github_token: "{{ lookup('pipe', 'pass psst/github/github_token 2>/dev/null || true') | trim }}"
+  tasks:
+    - name: Wait for cloud-init to settle on freshly created boxes
+      ansible.builtin.shell: timeout 300 cloud-init status --wait || true
+      changed_when: false
+      failed_when: false
+
+    # bin/* and completions/* are excluded: 2.6G of host-downloaded
+    # binaries must not leak in — the VM must produce them via make.
+    - name: Sync checkout to the guest
+      ansible.posix.synchronize:
+        src: "{{ repo_root }}/"
+        dest: "~/dotfiles/"
+        rsync_opts:
+          - "--exclude=.git"
+          - "--exclude=.venv"
+          - "--exclude=.ai-files"
+          - "--exclude=.idea"
+          - "--exclude=.vscode"
+          - "--exclude=.claude"
+          - "--exclude=plans"
+          - "--exclude=oh-my-zsh"
+          - "--exclude=bin/*"
+          - "--exclude=completions/*"
+
+    # Tracked helper scripts hidden by the bin/* exclude, restored so make
+    # sees the repo exactly as a fresh clone would.
+    - name: Restore tracked bin/ helper scripts
+      ansible.builtin.copy:
+        src: "{{ repo_root }}/bin/{{ item }}"
+        dest: "~/dotfiles/bin/{{ item }}"
+        mode: "0755"
+      loop:
+        - get_kubectl_krew.sh
+        - pipx-install
+        - gem-install
+
+    - name: Ensure install destination dirs exist
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - "~/dotfiles/bin"
+        - "~/dotfiles/completions"
+
+    # ponytail: VM-only workaround, re-applied every converge (the rsync
+    # above restores the host gitconfig). Tracked gitconfig rewrites ALL
+    # GitHub https→SSH, which a keyless VM cannot do — without this,
+    # init.sh's own oh-my-zsh clone and every git-clone make target die
+    # with "Permission denied (publickey)". Runs BEFORE and AFTER init.sh:
+    # before covers re-runs (symlink already exists), after covers fresh
+    # VMs where ~/.gitconfig doesn't exist until init.sh creates it.
+    - name: Neutralize https-to-ssh git rewrite (keyless VM, pre-init)
+      ansible.builtin.command:
+        cmd: git config --global --unset-all 'url.git@github.com:.insteadOf'
+      failed_when: false
+      changed_when: true
+
+    - name: Run repo default bootstrap (symlinks, zsh, oh-my-zsh)
+      ansible.builtin.command:
+        cmd: ./init.sh
+        chdir: "~/dotfiles"
+      environment:
+        DEBIAN_FRONTEND: noninteractive
+      changed_when: true
+
+    - name: Neutralize https-to-ssh git rewrite (keyless VM, post-init)
+      ansible.builtin.command:
+        cmd: git config --global --unset-all 'url.git@github.com:.insteadOf'
+      failed_when: false
+      changed_when: true
+
+    - name: Inventory install-* targets from the synced Makefile
+      ansible.builtin.shell:
+        cmd: "grep -E '^install-[^ :]*:' Makefile | cut -d: -f1"
+        chdir: "~/dotfiles"
+      changed_when: false
+      register: install_targets_raw
+      when: dotfiles_all_installs | bool
+
+    - name: Build final target list (static list first, then remaining install-*)
+      ansible.builtin.set_fact:
+        dotfiles_targets_final: "{{ (dotfiles_make_targets | map(attribute='target') | list
+          + (install_targets_raw.stdout_lines | default([]) if dotfiles_all_installs | bool else []))
+          | unique | difference(dotfiles_all_installs_excluded) }}"
+
+    # Token goes to a 0600 file on the guest instead of task environment:
+    # ansible injects environment through the ssh command line, which
+    # leaks secrets into process listings on both host and guest.
+    - name: Ensure token dir exists
+      ansible.builtin.file:
+        path: "~/.config/dotfiles"
+        state: directory
+        mode: "0700"
+
+    - name: Install GitHub token file for make targets
+      ansible.builtin.copy:
+        content: "{{ github_token }}"
+        dest: "~/.config/dotfiles/github_token"
+        mode: "0600"
+      no_log: true
+
+    - name: Run make targets
+      ansible.builtin.command:
+        # Guest-side timeout: signals the whole process group (make, sudo,
+        # apt, grandchildren), so a hung recipe (stray prompt, debconf
+        # dialog, dead connection) fails that target instead of stalling
+        # the loop. Ansible's own timeout can't — orphaned grandchildren
+        # keep the output pipe open forever.
+        cmd: "timeout -k 30 1500 make {{ item }}"
+        chdir: "~/dotfiles"
+      timeout: 1700
+      loop: "{{ dotfiles_targets_final }}"
+      loop_control:
+        label: "{{ item }}"
+      register: make_results
+      environment:
+        DEBIAN_FRONTEND: noninteractive
+        APT_NONINTERACTIVE: "1"
+        SOLIDTIME_AUTOINSTALL: "1"
+        PIPX_INSTALL_PYTHON: /usr/bin/python3
+        PATH: "{{ ansible_user_dir }}/dotfiles/bin:{{ ansible_user_dir }}/.krew/bin:{{ ansible_user_dir }}/.local/bin:{{ ansible_user_dir }}/.pyenv/bin:/usr/local/go/bin:{{ ansible_env.PATH }}"
+      when: dotfiles_target_filter | length == 0 or item in dotfiles_target_filter
+      changed_when: true
+      failed_when: false
+
+    - name: Report | Result per make target
+      ansible.builtin.debug:
+        msg: >-
+          {{ item.item }}:
+          {{ 'OK' if item.rc is defined and item.rc == 0
+             else ('FAIL rc=' ~ item.rc) if item.rc is defined else 'SKIPPED' }}
+      loop: "{{ make_results.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      when: item.rc is defined
+
+    - name: Report | Stderr of failed targets
+      ansible.builtin.debug:
+        msg:
+          - "{{ item.item }} failed (rc={{ item.rc }})"
+          - "{{ item.stderr_lines if (item.stderr_lines | default([])) | length > 0 else (item.stdout_lines | default(['(no output)']))[-8:] }}"
+      loop: "{{ make_results.results | selectattr('rc', 'defined') | selectattr('rc', 'ne', 0) | list }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Report | Collect failed targets
+      ansible.builtin.set_fact:
+        failed_targets: "{{ make_results.results
+          | selectattr('rc', 'defined')
+          | selectattr('rc', 'ne', 0)
+          | map(attribute='item') | list }}"
+
+    - name: Report | Assert all selected make targets succeeded
+      ansible.builtin.assert:
+        that:
+          - failed_targets | length == 0
+        fail_msg: "Failed make targets: {{ failed_targets }}"
+        success_msg: "All selected make targets installed OK"
