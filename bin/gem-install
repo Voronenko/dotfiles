@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# gem-install: wraps `gem install`, prefixing sudo ONLY when the effective
+# gem home is not user-writable (system ruby writing /var/lib/gems needs
+# root). rbenv/asdf/chruby/rvm or GEM_HOME overrides stay unprivileged.
+set -euo pipefail
+command -v gem >/dev/null || { echo "gem not found" >&2; exit 127; }
+gem_home="$(gem env home)"
+if [ -w "$gem_home" ] || [ -w "$(dirname "$gem_home")" ]; then
+    exec gem "$@"
+else
+    exec sudo gem "$@"
+fi
