@@ -538,6 +538,11 @@ export PYTHON_CONFIGURE_OPTS="--enable-loadable-sqlite-extensions"
 command -v pyenv >/dev/null || export PATH="$PYENV_ROOT/bin:$PATH"
 eval "$(pyenv init --path)"
 eval "$(pyenv init -)"
+_pipx_ver="$(cat "$HOME/.python-version" 2>/dev/null)"
+[ -n "$_pipx_ver" ] || _pipx_ver="$(pyenv global 2>/dev/null)"
+[ -n "$_pipx_ver" ] && [ -x "$PYENV_ROOT/versions/$_pipx_ver/bin/python" ] \
+    && export PIPX_DEFAULT_PYTHON="$PYENV_ROOT/versions/$_pipx_ver/bin/python"
+unset _pipx_ver
 eval "$(pyenv virtualenv-init -)"
 
 # hack, for lazy teams allow .python-version override with local .python-version-override

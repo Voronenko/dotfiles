@@ -20,7 +20,7 @@ swiss-docker: install-docker-dry
 swiss-console: install-console-bat install-console-prettytyping install-console-diffsofancy install-console-fd install-console-greps install-console-ncdu install-console-yq install-ngrok install-direnv install-console-lazysuite
 	@echo console ok
 
-swiss-console-python: install-console-glances
+swiss-console-python: install-pipx-glances
 	@echo python based console tools ok
 
 swiss-ops: install-hashicorp-terraform install-terraform-docs install-hashicorp-vault install-hashicorp-packer
@@ -38,6 +38,12 @@ swiss-aws:  install-aws-key-importer install-aws-myaws
 
 swiss-db: install-db-postgres-pgcli install-db-mysql-mycli
 	@echo clients installed
+
+swiss-upgrade: upgrade-kitty-terminal upgrade-nvm upgrade-pre-commit
+
+swiss-pipx: install-pipx install-pipx-pgcli install-pipx-poetry install-pipx-papermill install-pipx-autorandr install-pipx-glances install-pipx-pre-commit install-pipx-nbdime install-pipx-nbstripout install-pipx-nitrokeyapp install-pipx-open-webui install-pipx-pynitrokey install-pipx-uv install-pipx-adr install-pipx-pandoc-mermaid-filter install-pipx-pandoc-plantuml-filter install-pipx-pipenv install-pipx-detect-secrets install-pipx-yamllint install-pipx-ansible-lint install-pipx-virtualenv install-pipx-toggl install-pipx-dotenv install-pipx-s-tui install-pipx-cfn-flip install-pipx-pygments install-ai-hf install-git-machete install-devops-cartography install-gnome-extensions-manager install-borg-borgmatic install-db-mysql-mycli install-db-cli-clickhouse
+	pipx upgrade-all
+	@echo pipx apps ok
 
 # ZSH
 zsh-fix-oh-my-zsh:
@@ -418,11 +424,6 @@ install-console-helix:
 install-helix: install-console-helix
 	@echo "helix installed (alias)"
 
-# Glances is a cross-platform monitoring tool which aims
-# to present a large amount of monitoring information
-install-console-glances:
-	pipx install --force glances
-
 # https://tldr.sh/
 install-console-tldr:
 	sudo npm install -g tldr
@@ -551,13 +552,6 @@ install-git-changelog:
 	curl -sLo ~/dotfiles/bin/git-chglog https://github.com/git-chglog/git-chglog/releases/download/0.9.1/git-chglog_linux_amd64
 	chmod +x ~/dotfiles/bin/git-chglog
 
-# https://pre-commit.com/
-install-git-precommit:
-	pipx install --force pre-commit
-	#conda install -c conda-forge pre-commit
-	git config --global init.templateDir ~/.git-template
-	pre-commit init-templatedir ~/.git-template
-
 # /WORKSPACE TOOLS
 
 
@@ -627,6 +621,13 @@ install-nvm-fnm:
 	chmod +x ~/dotfiles/bin/fnm; \
 	rm -rf /tmp/fnm; \
 	echo "fnm installed successfully in ~/dotfiles/bin"
+
+upgrade-nvm:
+	cd ~/.nvm && git fetch --tags origin && git checkout "$$(git describe --tags "$$(git rev-list --tags --max-count=1)")"
+
+upgrade-pre-commit:
+	pipx upgrade pre-commit || pipx install pre-commit
+	pre-commit clean
 # /DOCKER TOOLS
 
 
@@ -1449,22 +1450,25 @@ install-dbtools-dbml-cli-npm:
 	@echo "sql2dbml <path-to-sql-file> [--mysql|--postgres] [-o|--out-file <output-filepath>]"
 
 # Backup tools
+# https://github.com/borgbackup/borg — latest stable 1.x (asset name is 1.4.x-series naming)
 install-borg:
-	curl -sLo ~/dotfiles/bin/borg https://github.com/borgbackup/borg/releases/download/1.1.17/borg-linux64
-	chmod +x ~/dotfiles/bin/borg
-	@echo "To link globally,"
-	@echo sudo ln -s $(HOME)/dotfiles/bin/borg  /usr/local/bin/borg
-	# https://github.com/dschep/ntfy
-	# pip3 install --upgrade ntfy[pid,emoji,xmpp,telegram,instapush,slack,rocketchat]
-	# https://github.com/witten/borgmatic
-	# pip3 install --upgrade borgmatic
+	@set -euo pipefail; \
+	TAG=$$(curl -fsSL "https://api.github.com/repos/borgbackup/borg/releases?per_page=100" | grep '"tag_name"' | grep -oE '"1\.[0-9]+\.[0-9]+"' | cut -d'"' -f2 | sort -V | tail -1); \
+	if [ -z "$$TAG" ]; then echo "Failed to fetch borg 1.x tag from GitHub API"; exit 1; fi; \
+	echo "Installing borg $$TAG (linux x86_64)"; \
+	curl -fsSL -o $(HOME)/dotfiles/bin/borg "https://github.com/borgbackup/borg/releases/download/$$TAG/borg-linux-glibc231-x86_64"; \
+	chmod +x $(HOME)/dotfiles/bin/borg; \
+	$(HOME)/dotfiles/bin/borg --version; \
+	echo "To link globally,"; \
+	echo "sudo ln -s $(HOME)/dotfiles/bin/borg /usr/local/bin/borg"
+
+# https://github.com/witten/borgmatic
+install-borg-borgmatic:
+	pipx install borgmatic
 
 # https://vorta.borgbase.com/
 install-borg-ui-vorta:
 	pipx install --force vorta
-
-install-borg-borgmatic:
-	pipx install --force "ntfy[pid,emoji,telegram,instapush,slack,rocketchat]"
 
 # security
 
@@ -1694,8 +1698,11 @@ install-pipx-autorandr:
 install-pipx-glances:
 	pipx install --force glances
 
+# https://pre-commit.com/
 install-pipx-pre-commit:
 	pipx install --force pre-commit
+	git config --global init.templateDir ~/.git-template
+	pre-commit init-templatedir ~/.git-template
 
 install-pipx-nbdime:
 	pipx install --force nbdime
@@ -1717,6 +1724,44 @@ install-pipx-uv:
 
 install-pipx-adr:
 	pipx install --force adr-tools-python
+
+install-pipx-pandoc-mermaid-filter:
+	pipx install pandoc-mermaid-filter
+
+install-pipx-pandoc-plantuml-filter:
+	pipx install pandoc-plantuml-filter
+
+install-pipx-pipenv:
+	pipx install pipenv
+
+install-pipx-detect-secrets:
+	pipx install detect-secrets
+
+install-pipx-yamllint:
+	pipx install yamllint
+
+install-pipx-ansible-lint:
+	pipx install ansible-lint
+
+install-pipx-virtualenv:
+	pipx install virtualenv
+
+install-pipx-toggl:
+	pipx install toggl
+
+# shortcut: "dotenv" on PyPI is a different, untrusted package; the script comes from python-dotenv
+install-pipx-dotenv:
+	pipx install "python-dotenv[cli]"
+
+install-pipx-s-tui:
+	pipx install s-tui
+
+install-pipx-cfn-flip:
+	pipx install cfn-flip
+
+# used by helpers/ipython_nb_shell.sh
+install-pipx-pygments:
+	pipx install pygments
 
 dotfiles-set-git-remote:
 	git remote set-url origin git@github.com:Voronenko/dotfiles.git
@@ -1791,10 +1836,8 @@ install-cypher-shell:
 	echo "The /usr/]bin/cypher-shell bash script should call org.neo4j.shell.Main instead of org.neo4j.shell.startup.CypherShellBoot."
 	echo "These classes are in cypher-shell-5.26.20.jar. The directory containing the jar should be in the CLASSPATH variable in [/usr/]bin/cypher-shell."
 
-install-md-generation:
+install-md-generation: install-pipx-pandoc-mermaid-filter install-pipx-pandoc-plantuml-filter
 	sudo $(APT_FRONTEND) apt install -y pandoc
-	pipx-install pandoc-mermaid-filter
-	pipx-install  pandoc-plantuml-filter
 	# puppeteer's chromium needs these shared libs on a bare 24.04 box
 	sudo $(APT_FRONTEND) apt install -y libnss3 libnspr4 libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 libpango-1.0-0 libcairo2
 	sudo npm install -g @mermaid-js/mermaid-cli
