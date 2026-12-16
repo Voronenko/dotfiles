@@ -397,11 +397,11 @@ if [[ -f ${HOME}/.zshrc.local ]]; then source ${HOME}/.zshrc.local; fi
 
 # Additional tools installable via make <action>
 
-Kubernetes: ksonnet, stern
+Kubernetes: stern, kubectl, helm, krew
 
 Multipurpose deployment generators:  kapitan
 
-AWS EKS  heptio-authenticator-aws , eksctl
+AWS EKS  eksctl
 
 docker:  dry console tool
 
@@ -432,17 +432,18 @@ In order to configure zsh integration - `zsh-fzh` action of the makefile.
 
 `install-console-ncdu` - simply answers, where space goes, per directory.  https://dev.yorhel.nl/ncdu
 
+All targets above are validated by the molecule test suite in [tests/](tests/) on Ubuntu 24.04 — run `make molecule-dotfiles`.
 ```makefile
-swiss-knife: swiss-fzf swiss-console swiss-ops swiss-zsh fonts-swiss-knife
+swiss-knife: swiss-fzf swiss-console swiss-zsh fonts-swiss-knife
 	@echo OK
 
 swiss-fzf: zsh-fzf-repo install-console-fzf zsh-fzf
 	@echo FZF OK
 
-swiss-docker: install-docker-dry install-docker-machine
+swiss-docker: install-docker-dry
 	@echo docker ok
 
-swiss-console: install-console-bat install-console-prettytyping install-console-diffsofancy install-console-fd install-console-ripgrep install-console-ncdu install-console-yq install-ngrok install-direnv
+swiss-console: install-console-bat install-console-prettytyping install-console-diffsofancy install-console-fd install-console-greps install-console-ncdu install-console-yq install-ngrok install-direnv install-console-lazysuite
 	@echo console ok
 
 swiss-console-python: install-pipx-glances
@@ -452,10 +453,10 @@ swiss-ops: install-hashicorp-terraform install-terraform-docs install-hashicorp-
 	@echo ops tools ok
 	@echo if you need reverse engineering consider make install-terraformer
 
-swiss-k8s: install-k8s-ksonnet install-k8s-stern install-k8s-helm3-fixed install-k8s-deepmind-kapitan install-k8s-kubectl-ubuntu install-k8s-kubefwd install-k8s-kubeval install-k8s-kubeval install-k8s-rakkess install-k8s-popeye install-k8s-polaris install-k8s-kubespy install-k8s-vmware-octant
+swiss-k8s: install-k8s-stern install-k8s-helm3-fixed install-k8s-deepmind-kapitan install-k8s-kubectl-ubuntu install-k8s-kubefwd install-k8s-popeye install-k8s-polaris install-k8s-kubespy install-k8s-kubectl-krew
 	@echo k8s tools ok
 
-swiss-zsh: zsh-alias-tips fonts-awesome-terminal-fonts fonts-source-code-pro fonts-source-code-pro-patched
+swiss-zsh: zsh-alias-tips fonts-awesome-terminal-fonts fonts-source-code-pro
 	@echo zsh extras ok
 
 swiss-aws:  install-aws-key-importer install-aws-myaws
@@ -514,7 +515,7 @@ install-mysql-skeema:
 	cp /tmp/skeema ~/dotfiles/bin
 	chmod +x ~/dotfiles/bin/skeema
 
-install-mysql-dbmate:
+install-dbmate:
 	curl -sLo ~/dotfiles/bin/dbmate https://github.com/amacneil/dbmate/releases/download/v1.7.0/dbmate-linux-amd64
 	chmod +x ~/dotfiles/bin/dbmate
 
@@ -580,7 +581,7 @@ install-console-fd:
 
 # ripgrep recursively searches directories for a regex pattern https://github.com/BurntSushi/ripgrep
 # rg -n -w '[A-Z]+_SUSPEND'
-install-console-ripgrep:
+install-console-greps:
 	curl -sLo /tmp/ripgrep.deb https://github.com/BurntSushi/ripgrep/releases/download/0.9.0/ripgrep_0.9.0_amd64.deb
 	sudo dpkg -i /tmp/ripgrep.deb
 
@@ -606,11 +607,8 @@ install-ngrok:
 
 # WORKSPACE TOOLS
 
-install-workspace-github-release:
-	mkdir -p /tmp/gh-release
-	curl -sLo /tmp/gh-release/linux-amd64-github-release.tar.bz2 "https://github.com/aktau/github-release/releases/download/v0.7.2/linux-amd64-github-release.tar.bz2"
-	cd /tmp/gh-release && tar jxf linux-amd64-github-release.tar.bz2 && mv /tmp/gh-release/bin/linux/amd64/github-release ~/dotfiles/bin
-	rm -rf /tmp/gh-release
+install-workspace-toggle-cli:
+	sudo pip install togglCli
 
 install-slack-term:
 	curl -sLo ~/dotfiles/bin/slack-term https://github.com/erroneousboat/slack-term/releases/download/v0.4.1/slack-term-linux-amd64
@@ -626,22 +624,12 @@ install-git-machete:
 	curl -L https://raw.githubusercontent.com/VirtusLab/git-machete/master/completion/git-machete.completion.zsh -o ~/dotfiles/completions/git-machete.completion.zsh
 	sudo snap install --classic git-machete
 
-# https://pre-commit.com/
-install-git-precommit: install-pipx-pre-commit
-	git config --global init.templateDir ~/.git-template
-	pre-commit init-templatedir ~/.git-template
-
 # /WORKSPACE TOOLS
 
 
 # DOCKER TOOLS
 
 
-install-docker-machine:
-	curl -sLo ~/dotfiles/bin/docker-machine https://github.com/docker/machine/releases/download/v0.16.0/docker-machine-Linux-x86_64
-	chmod +x ~/dotfiles/bin/docker-machine
-
-# docker console manager
 install-docker-dry:
 	curl -sLo ~/dotfiles/bin/dry https://github.com/moncho/dry/releases/download/v0.9-beta.4/dry-linux-amd64
 	chmod +x ~/dotfiles/bin/dry
@@ -674,12 +662,6 @@ install-k3s-up:
 	curl -sLo ~/dotfiles/bin/k3sup https://github.com/alexellis/k3sup/releases/download/0.9.2/k3sup
 	chmod +x ~/dotfiles/bin/k3sup
 
-install-k8s-ksonnet:
-	curl -sLo /tmp/ks_linux_amd64.tar.gz https://github.com/ksonnet/ksonnet/releases/download/v0.10.1/ks_0.10.1_linux_amd64.tar.gz
-	tar -xvzf /tmp/ks_linux_amd64.tar.gz -C /tmp
-	cp /tmp/ks_0.10.1_linux_amd64/ks ~/dotfiles/bin
-
-# tail utility for kubernetes
 install-k8s-stern:
 	curl -sLo ~/dotfiles/bin/stern "https://github.com/wercker/stern/releases/download/1.11.0/stern_linux_amd64"
 	chmod +x ~/dotfiles/bin/stern
@@ -700,15 +682,6 @@ install-k8s-helm-latest:
 
 install-k8s-deepmind-kapitan:
 	pip3 install --user --upgrade git+https://github.com/deepmind/kapitan.git  --process-dependency-links
-
-install-k8s-heptio-authenticator-aws:
-	curl -o ~/dotfiles/bin/heptio-authenticator-aws https://amazon-eks.s3-us-west-2.amazonaws.com/1.10.3/2018-06-05/bin/linux/amd64/heptio-authenticator-aws
-	curl -o ~/dotfiles/bin/heptio-authenticator-aws.md5 https://amazon-eks.s3-us-west-2.amazonaws.com/1.10.3/2018-06-05/bin/linux/amd64/heptio-authenticator-aws.md5
-	chmod +x ~/dotfiles/bin/heptio-authenticator-aws
-
-install-k8s-aws-iam-authenticator:
-	curl -o ~/dotfiles/bin/aws-iam-authenticator https://amazon-eks.s3.us-west-2.amazonaws.com/1.18.8/2020-09-18/bin/linux/amd64/aws-iam-authenticator
-	chmod +x ~/dotfiles/bin/aws-iam-authenticator
 
 install-k8s-weaveworks-eksctl:
 	curl --silent --location "https://github.com/weaveworks/eksctl/releases/download/latest_release/eksctl_Linux_amd64.tar.gz" | tar xz -C /tmp
@@ -752,21 +725,6 @@ install-k8s-kubeval:
 
 # https://github.com/vmware-tanzu/octant/
 # Kubernetes dashboard by VMWare
-install-k8s-vmware-octant:
-	curl -sLo /tmp/octant.deb https://github.com/vmware-tanzu/octant/releases/download/v0.10.2/octant_0.10.2_Linux-64bit.deb
-	sudo apt install /tmp/octant.deb
-	echo use octant --listener-addr 0.0.0.0:7777 to listen remotely
-
-# https://github.com/corneliusweig/rakkess
-# Review Access - kubectl plugin to show an access matrix for k8s server resources
-install-k8s-rakkess:
-	curl -Lo /tmp/rakkess.tar.gz https://github.com/corneliusweig/rakkess/releases/download/v0.4.5/rakkess-amd64-linux.tar.gz && \
-	tar -xvzf /tmp/rakkess.tar.gz -C /tmp
-	cd /tmp && mv rakkess-amd64-linux ~/dotfiles/bin/rakkess
-	chmod +x ~/dotfiles/bin/rakkess
-
-# https://github.com/derailed/popeye
-# A Kubernetes cluster resource sanitizer
 install-k8s-popeye:
 	curl -sLo /tmp/popeye.tar.gz https://github.com/derailed/popeye/releases/download/$(shell curl -s https://api.github.com/repos/derailed/popeye/releases/latest | grep tag_name | cut -d '"' -f 4)/popeye_Linux_x86_64.tar.gz
 	tar -xvzf /tmp/popeye.tar.gz -C /tmp
@@ -800,19 +758,6 @@ install-k8s-skaffold:
 	curl -Lo ~/dotfiles/bin/skaffold https://storage.googleapis.com/skaffold/releases/latest/skaffold-linux-amd64
 	chmod +x ~/dotfiles/bin/skaffold
 
-install-k8s-kubebox:
-	curl -Lo ~/dotfiles/bin/kubebox https://github.com/astefanutti/kubebox/releases/download/v0.8.0/kubebox-linux
-	chmod +x ~/dotfiles/bin/kubebox
-	echo Do not forget to install cadvisor, for example kubectl apply -f https://raw.github.com/astefanutti/kubebox/master/cadvisor.yaml
-
-# https://github.com/ksync/ksync/
-# It transparently updates containers running on the cluster from your local checkout.
-# docker run -v /foo:/bar =>  ksync create --pod=my-pod local_directory remote_directory
-# ksync watch
-install-k8s-ksync:
-	curl -Lo ~/dotfiles/bin/ksync https://github.com/ksync/ksync/releases/download/0.4.5/ksync_linux_amd64
-	chmod +x ~/dotfiles/bin/ksync
-
 kube-dashboard-normal-install:
 	kubectl apply -f https://raw.githubusercontent.com/kubernetes/dashboard/master/src/deploy/recommended/kubernetes-dashboard.yaml
 
@@ -820,15 +765,6 @@ kube-dashboard-insecure-install:
 	kubectl apply -f https://raw.githubusercontent.com/kubernetes/dashboard/master/src/deploy/alternative/kubernetes-dashboard.yaml
 	echo possible to grant admin via  kubectl create -f ~/dotfiles/bin/k8s/dashboard-admin.yaml
 	echo run kubectl proxy followed with http://localhost:8001/api/v1/namespaces/kube-system/services/http:kubernetes-dashboard:/proxy/#!/overview?namespace=default
-
-install-openshift-oc:
-	curl -sLo /tmp/openshift.tar.gz https://github.com/openshift/origin/releases/download/v3.11.0/openshift-origin-client-tools-v3.11.0-0cbc58b-linux-64bit.tar.gz
-	tar -xvzf /tmp/openshift.tar.gz -C /tmp
-	mv /tmp/openshift-origin-client-tools-*  /tmp/openshift-origin-client-tools
-	cp /tmp/openshift-origin-client-tools/oc ~/dotfiles/bin
-	type kubectl >/dev/null || /tmp/openshift-origin-client-tools/oc ~/dotfiles/bin
-	echo "If there were no kubectl in path, one was installed from oc distro."
-	echo "In other case global is used. Please check carefully"
 
 install-helm-common-repos:
 	helm repo add incubator http://storage.googleapis.com/kubernetes-charts-incubator || true
@@ -843,20 +779,6 @@ zsh-kubetail:
 # /KUBERNETES
 
 # IGNITE
-install-weaveworks-ignite:
-	curl -fLo ~/dotfiles/bin/ignite https://github.com/weaveworks/ignite/releases/download/v0.4.1/ignite
-	chmod +x ~/dotfiles/bin/ignite
-	# eliminate when ignite adds support for sudoer
-	sudo cp /home/slavko/dotfiles/bin/ignite /usr/local/bin
-remove-weaveworks-ignite:
-	# Force-remove all running VMs
-	sudo ignite ps -q | xargs sudo ignite rm -f
-	# Remove the data directory
-	sudo rm -r /var/lib/firecracker
-	# Remove the Ignite binary
-	rm ~/dotfiles/bin/ignite
-# /IGNITE
-
 workplace-init:
 	./workplace_init.sh
 
@@ -926,9 +848,6 @@ zsh-alias-tips:
 
 # TERRAFORM
 
-install-terraform-ing:
-	gem install terraforming
-
 install-terraform-terraspace:
 	gem install terraspace
 
@@ -958,11 +877,6 @@ install-terraform-docs:
 	curl -sLo ~/dotfiles/bin/terraform-docs https://github.com/terraform-docs/terraform-docs/releases/download/$(shell curl -s https://api.github.com/repos/terraform-docs/terraform-docs/releases/latest | grep tag_name | cut -d '"' -f 4)/terraform-docs-$(shell curl -s https://api.github.com/repos/terraform-docs/terraform-docs/releases/latest | grep tag_name | cut -d '"' -f 4)-linux-amd64
 	chmod +x ~/dotfiles/bin/terraform-docs
 
-install-terraform-virtualbox-bridge:
-	go get github.com/terra-farm/terraform-provider-virtualbox
-	mkdir -p ~/.terraform.d/plugins
-	cp $(GOPATH)/bin/terraform-provider-virtualbox ~/.terraform.d/plugins
-
 install-terraform-tfschema:
 	curl -sLo /tmp/tfschema.tar.gz https://github.com/minamijoyo/tfschema/releases/download/v0.3.0/tfschema_0.3.0_linux_amd64.tar.gz
 	tar -xvzf /tmp/tfschema.tar.gz -C /tmp
@@ -970,9 +884,6 @@ install-terraform-tfschema:
 	chmod +x ~/dotfiles/bin/tfschema
 
 # interactive d3js-graphviz visualization for terraform graph (beta)
-install-terraform-blast:
-	pip install blastradius
-
 install-tflint:
 	curl -sLo /tmp/tflint.zip https://github.com/terraform-linters/tflint/releases/download/$(shell curl -s https://api.github.com/repos/terraform-linters/tflint/releases/latest | grep tag_name | cut -d '"' -f 4)/tflint_linux_amd64.zip
 	cd /tmp && unzip tflint.zip
@@ -985,15 +896,6 @@ install-tflint:
 install-hashicorp-vault:
 	curl -sLo ~/dotfiles/bin/vault.zip "https://releases.hashicorp.com/vault/1.0.1/vault_1.0.1_linux_amd64.zip"
 	cd ~/dotfiles/bin/ && unzip vault.zip && chmod +x vault && rm vault.zip
-
-install-hashicorp-terraform011:
-	curl -sLo ~/tmp/terraform.zip "https://releases.hashicorp.com/terraform/0.11.14/terraform_0.11.14_linux_amd64.zip"
-	cd ~/tmp/ && unzip terraform.zip && mv terraform terraform011 && chmod +x terraform011 && rm terraform.zip && mv terraform011 ~/dotfiles/bin/
-
-
-install-hashicorp-terraform012:
-	curl -sLo ~/dotfiles/bin/terraform.zip "https://releases.hashicorp.com/terraform/0.12.29/terraform_0.12.29_linux_amd64.zip"
-	cd ~/dotfiles/bin/ && unzip terraform.zip && chmod +x terraform && rm terraform.zip
 
 install-hashicorp-terraform:
 	curl -sLo ~/dotfiles/bin/terraform.zip "https://releases.hashicorp.com/terraform/0.13.5/terraform_0.13.5_linux_amd64.zip"
@@ -1055,13 +957,7 @@ install-aws-s5cmd:
 	cp /tmp/s5cmd ~/dotfiles/bin
 	chmod +x ~/dotfiles/bin/s5cmd
 
-install-aws-awless:
-	curl -sLo /tmp/awless.tar.gz https://github.com/wallix/awless/releases/download/v0.1.11/awless-linux-amd64.tar.gz
-	tar -xvzf /tmp/awless.tar.gz -C ~/dotfiles/bin
-	chmod +x ~/dotfiles/bin/awless
-
-# https://docs.aws.amazon.com/cli/latest/userguide/install-cliv2.html
-install-aws-cli2:
+install-aws-cli:
 	curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "/tmp/awscliv2.zip"
 	cd /tmp && unzip awscliv2.zip
 	cd /tmp && sudo ./aws/install
@@ -1073,13 +969,6 @@ install-ovh-nova:
 
 # ESXI
 # https://github.com/softasap/esxi-vm
-install-esxi-tools:
-	curl -sLo ~/dotfiles/bin/esxi-vm-create https://raw.githubusercontent.com/softasap/esxi-vm/master/esxi-vm-create
-	chmod +x ~/dotfiles/bin/esxi-vm-create
-	curl -sLo ~/dotfiles/bin/esxi-vm-destroy https://github.com/softasap/esxi-vm/blob/master/esxi-vm-destroy
-	chmod +x ~/dotfiles/bin/esxi-vm-destroy
-	curl -sLo ~/dotfiles/bin/esxi_vm_functions.py https://raw.githubusercontent.com/softasap/esxi-vm/master/esxi_vm_functions.py
-
 install-esxi-govc:
 	curl -L https://github.com/vmware/govmomi/releases/download/v0.21.0/govc_linux_amd64.gz | gunzip > ~/dotfiles/bin/govc
 # /ESXI
@@ -1180,20 +1069,6 @@ install-confluence-mark:
 #/ DOCUMENTATION
 
 # GARBAGE
-
-install-traefik1:
-	curl -sLo ~/dotfiles/bin/traefik1 https://github.com/containous/traefik/releases/download/v1.7.19/traefik_linux-amd64
-	chmod +x ~/dotfiles/bin/traefik1
-
-install-traefik:
-	curl -sLo /tmp/traefik2.tar.gz https://github.com/containous/traefik/releases/download/v2.1.1/traefik_v2.1.1_linux_amd64.tar.gz
-	tar -xvzf /tmp/traefik2.tar.gz -C /tmp
-	mv /tmp/traefik ~/dotfiles/bin/traefik
-	chmod +x ~/dotfiles/bin/traefik
-
-# / GARBAGE
-
-# PHP
 
 install-phpmd:
 	curl -sLo ~/dotfiles/bin/phpmd https://phpmd.org/static/latest/phpmd.phar

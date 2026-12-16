@@ -636,6 +636,16 @@ fi
 # /GO development
 
 
+export SSH_RUNTIME_FOLDER="/dev/shm/ssh_${USER}_runtime"
+LINK="$HOME/.ssh/runtime"
+
+# create folder if missing
+mkdir -p "$SSH_RUNTIME_FOLDER"
+
+# recreate symlink
+rm -rf "$LINK" || true
+ln -s "$SSH_RUNTIME_FOLDER" "$LINK"
+
 # Autoload ssh agent
 
 SSH_ENV="$HOME/.ssh/environment"

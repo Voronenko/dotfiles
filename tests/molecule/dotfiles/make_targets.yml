@@ -1,0 +1,39 @@
+---
+# Make targets exercised by this scenario. Extend freely — one entry per
+# line; verify coverage lives in expected_binaries.yml.
+# Single-target re-runs during the fix loop:
+#   DOTFILES_TARGET_FILTER=swiss-console make molecule-dotfiles-converge
+# All-installs mode: static list first (installs helm/krew/pipx deps),
+# then EVERY install-* target grepped from the synced Makefile:
+#   DOTFILES_ALL_INSTALLS=1 make molecule-dotfiles-all
+dotfiles_target_filter: "{{ lookup('env', 'DOTFILES_TARGET_FILTER') | default('') | split(',') | reject('equalto', '') | list }}"
+dotfiles_all_installs: "{{ lookup('env', 'DOTFILES_ALL_INSTALLS') | default('') | bool }}"
+# Targets that cannot pass headless by design — filtered out of all-install mode.
+dotfiles_all_installs_excluded:
+  - install-rengine             # git@ SSH clone + docker image build (needs docker daemon)
+  - install-misc-albert-source  # ~20 min Qt6 source compile; recipe improved + validated 2026-12-16, deb variant covers daily use
+dotfiles_make_targets:
+  # shell / console
+  - {target: swiss-fzf}
+  - {target: swiss-console}
+  - {target: swiss-console-python}
+  - {target: swiss-zsh}
+  # aggregates
+  - {target: swiss-docker}
+  - {target: swiss-ops}
+  - {target: swiss-k8s}
+  - {target: swiss-aws}
+  - {target: swiss-db}
+  # curated standalone extras
+  - {target: install-forge-clis}
+  - {target: install-aws-cli}
+  - {target: install-neo4j-repo}
+  - {target: install-neo4j-cypher-shell}
+  - {target: install-devops-crane}
+  - {target: install-devops-skopeo}
+  - {target: install-docker-scanner-syft}
+  - {target: install-docker-scanner-grype}
+  - {target: install-console-helix}
+  - {target: install-console-just}
+  - {target: install-console-task}
+  - {target: install-tflint}

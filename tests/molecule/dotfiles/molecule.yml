@@ -1,0 +1,54 @@
+# Test suite for this repo's Makefile: installs selected make targets on a
+# VM and verifies each produced binary. See plans/ and molecule/dotfiles/.
+role_name_check: 2
+dependency:
+  name: galaxy
+driver:
+  name: vagrant
+  provider:
+    # libvirt (KVM/QEMU) — this host has no VirtualBox.
+    name: libvirt
+  provision: false
+  cachier: machine
+  parallel: false
+  default_box: 'cloud-image/ubuntu-24.04'
+platforms:
+  # Unique name: the default libvirt network is shared with other projects'
+  # VMs — avoid domain-name collisions across scenarios.
+  - name: dotfiles2404
+    box: cloud-image/ubuntu-24.04
+    memory: 8192
+    cpus: 4
+    provider_options:
+      # Root disk size in GB. Can only increase. The ~10G cloud-image
+      # default fills with downloaded tool archives.
+      machine_virtual_size: 60
+      disk_bus: virtio
+      nic_model_type: virtio
+      management_network_name: vagrant-libvirt
+      management_network_address: 192.168.121.0/24
+      graphics_type: spice
+      video_type: virtio
+    interfaces:
+      - network_name: private_network
+        type: dhcp
+        auto_config: true
+
+provisioner:
+  name: ansible
+  log: true
+  scenario:
+    name: dotfiles
+  config_options:
+    defaults:
+      allow_world_readable_tmpfiles: true
+      callback_whitelist: profile_roles,profile_tasks,timer
+      ansible_python_interpreter: /usr/bin/python3
+  playbooks:
+    prepare: prepare.yml
+    converge: converge.yml
+    verify: verify.yml
+  lint:
+    name: ansible-lint
+verifier:
+  name: ansible
