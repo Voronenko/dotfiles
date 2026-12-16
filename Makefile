@@ -2,7 +2,10 @@ SHELL := /bin/bash
 # Set APT_NONINTERACTIVE=1 for CI/test runs: apt/debconf never prompt.
 # Default (unset/0) keeps config questions visible for humans.
 APT_NONINTERACTIVE ?= 0
-APT_FRONTEND = $(if $(filter 1,$(APT_NONINTERACTIVE)),DEBIAN_FRONTEND=noninteractive,)
+# setsid + </dev/null under sudo: detaches apt from the (absent) controlling
+# terminal — without it, apt under pty-less ssh can receive SIGTTOU/SIGTSTP
+# and freeze in 'T' state forever (seen repeatedly on fresh 24.04 VMs).
+APT_FRONTEND = $(if $(filter 1,$(APT_NONINTERACTIVE)),DEBIAN_FRONTEND=noninteractive,) setsid
 # Optional GitHub API auth: export GITHUB_TOKEN, or drop a token file at
 # ~/.config/dotfiles/github_token (mode 0600), to raise the 60/hr
 # unauthenticated api.github.com limit to 5000/hr. Empty = old behavior.
@@ -1923,29 +1926,31 @@ install-ai-opencode:
 
 # TESTING — molecule suite (tests/molecule/dotfiles): installs the selected
 # make targets on a VM (libvirt, cloud-image/ubuntu-24.04) and verifies each
-# produced binary. First run: cd tests && poetry install. Explicit
-# create/converge/verify sequence — no `molecule test` idempotence phase
-# (make targets re-download, they are not idempotent).
+# produced binary. First run: cd tests && poetry install. No `molecule test`
+# idempotence phase (make targets re-download, they are not idempotent).
+# Flock serializes runs: two molecules against one VM interleave their
+# make loops (libvirt domain + ~/.cache/molecule state are not locked).
+MOL_LOCK = flock ~/.cache/molecule/dotfiles.lock
+
 molecule-dotfiles:
-	cd tests && poetry run molecule create -s dotfiles && poetry run molecule converge -s dotfiles && poetry run molecule verify -s dotfiles
+	$(MOL_LOCK) bash -c 'cd tests && poetry run molecule converge -s dotfiles && poetry run molecule verify -s dotfiles'
 
 molecule-dotfiles-converge:
-	cd tests && poetry run molecule create -s dotfiles
-	cd tests && poetry run molecule converge -s dotfiles
+	$(MOL_LOCK) bash -c 'cd tests && poetry run molecule converge -s dotfiles'
 
 molecule-dotfiles-verify:
-	cd tests && poetry run molecule verify -s dotfiles
+	$(MOL_LOCK) bash -c 'cd tests && poetry run molecule verify -s dotfiles'
 
 molecule-dotfiles-destroy:
-	cd tests && poetry run molecule destroy -s dotfiles
+	$(MOL_LOCK) bash -c 'cd tests && poetry run molecule destroy -s dotfiles'
 
 molecule-dotfiles-login:
-	cd tests && poetry run molecule login -s dotfiles
+	$(MOL_LOCK) bash -c 'cd tests && poetry run molecule login -s dotfiles'
 
 # All-installs mode: static list first (installs helm/krew/pipx deps),
 # then every install-* target enumerated from this Makefile. Long run.
 molecule-dotfiles-all:
-	cd tests && DOTFILES_ALL_INSTALLS=1 poetry run molecule converge -s dotfiles && poetry run molecule verify -s dotfiles
+	$(MOL_LOCK) bash -c 'cd tests && DOTFILES_ALL_INSTALLS=1 poetry run molecule converge -s dotfiles && poetry run molecule verify -s dotfiles'
 
 ### RETIRING
 

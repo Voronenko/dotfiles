@@ -24,7 +24,8 @@ dotfiles_make_targets:
   - {target: swiss-k8s}
   - {target: swiss-aws}
   - {target: swiss-db}
-  # curated standalone extras
+  # curated standalone extras (repo BEFORE its consumer package: cypher-shell
+  # needs the neo4j apt repo configured to resolve on a fresh VM)
   - {target: install-forge-clis}
   - {target: install-aws-cli}
   - {target: install-neo4j-repo}
