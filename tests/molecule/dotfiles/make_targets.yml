@@ -11,6 +11,7 @@ dotfiles_all_installs: "{{ lookup('env', 'DOTFILES_ALL_INSTALLS') | default('') 
 # Targets that cannot pass headless by design — filtered out of all-install mode.
 dotfiles_all_installs_excluded:
   - install-rengine             # git@ SSH clone + docker image build (needs docker daemon)
+  - install-misc-albert-source  # ~20 min Qt6 source compile; recipe improved + validated 2026-12-16, deb variant covers daily use
 dotfiles_make_targets:
   # shell / console
   - {target: swiss-fzf}
