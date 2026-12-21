@@ -27,6 +27,23 @@ shared_except "locked" {
         };
     }
 
+    // kitty-parity: file lookup — "@" a file into the pane where Ctrl / was
+    // pressed. Runs as an invisible background job; only the zellij:strider
+    // filepicker popup is visible.
+    bind "Ctrl /" {
+        Run "bash" "/home/slavko/dotfiles/config/zellij/file-lookup.sh" {
+            background true
+        }
+    }
+
+    // kitty-parity: skills lookup, second key of the kitty ctrl+k>s chord —
+    // press again to dismiss without action
+    bind "Ctrl k" { SwitchToMode "Tmux"; }
+
+    // show/hide the session card (sessions + inbox) — same as Alt s,i below,
+    // but a single key that AI CLI tools never claim
+    bind "F12" { ToggleSessionCard; SwitchToMode "Normal"; }
+
     // ghost native plugin (with default zellij cwd)
     bind "Alt (" {
         LaunchOrFocusPlugin "file:~/dotfiles/config/zellij/plugins/ghost.wasm" {
@@ -98,13 +115,13 @@ shared_except "locked" {
             "move pane to left"     "ctrl + h + h"
             "search"                "ctrl + s + s"
             "go into edit mode"     "ctrl + s + e"
-            "detach session"        "ctrl + o + d"
-            "open session manager"  "ctrl + o + w"
+            "detach session"        "alt + s + d"
+            "open session manager"  "alt + s + w"
             "quit zellij"           "ctrl + q"
-            "show inbox"            "ctrl + o + i"
-            "next attention"        "ctrl + o + n"
-            "mute session"          "ctrl + o + u"
-            "rename session"        "ctrl + o + r"
+            "show inbox"            "f12"
+            "next attention"        "alt + s + n"
+            "mute session"          "alt + s + u"
+            "rename session"        "alt + s + r"
             "watch pane"            "ctrl + p + v"
             "mute pane"             "ctrl + p + u"
             "new floating pane"     "ctrl + p + a"
@@ -280,7 +297,9 @@ locked {
         bind "Esc" { UndoRenameSession; SwitchToMode "Session"; }
     }
     session {
-        bind "Ctrl o" { SwitchToMode "Normal"; }
+        // Alt s = session mode entry (was Ctrl o, freed for AI agents' transcript toggle);
+        // Alt s again exits, same toggle behavior
+        bind "Alt s" { SwitchToMode "Normal"; }
         bind "Ctrl s" { SwitchToMode "Scroll"; }
         bind "d" { Detach; }
         bind "w" {
@@ -353,6 +372,18 @@ locked {
         bind "%" { NewPane "Right"; SwitchToMode "Normal"; }
         bind "z" { ToggleFocusFullscreen; SwitchToMode "Normal"; }
         bind "c" { NewTab; SwitchToMode "Normal"; }
+        // kitty-parity: skills lookup (second key of the kitty ctrl+k>s chord;
+        // "Ctrl k" enters this mode)
+        bind "s" {
+            Run "bash" "/home/slavko/dotfiles/config/zellij/skills-lookup.sh" {
+                floating true
+                close_on_exit true
+                name "Skills Lookup"
+                width "90%"
+                height "80%"
+            }
+            SwitchToMode "Normal"
+        }
         bind "," { SwitchToMode "RenameTab"; }
         bind "p" { GoToPreviousTab; SwitchToMode "Normal"; }
         bind "n" { GoToNextTab; SwitchToMode "Normal"; }
@@ -411,7 +442,7 @@ locked {
         bind "Ctrl s" { SwitchToMode "Scroll"; }
     }
     shared_except "session" "locked" {
-        bind "Ctrl o" { SwitchToMode "Session"; }
+        bind "Alt s" { SwitchToMode "Session"; }
     }
     shared_except "tab" "locked" {
         bind "Ctrl t" { SwitchToMode "Tab"; }
