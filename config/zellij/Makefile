@@ -1,4 +1,10 @@
+# DANGER: regenerates config.kdl from a raw default dump, wiping ALL hand
+# customization (custom keybinds block, theme, copy_command, attention/ui).
+# Guarded: answer "y" at the prompt to proceed, anything else aborts.
 update:
+	@echo "WARNING: 'make update' overwrites config.kdl with a fresh 'zellij setup --dump-config' dump,"
+	@echo "wiping all hand customization (custom keybinds, theme, copy_command, attention/ui blocks)."
+	@printf "Are you sure? (y/N) "; read -r reply < /dev/tty; case "$$reply" in y|Y|yes|YES) : ;; *) echo "Aborted, config.kdl untouched."; exit 1 ;; esac
 	zellij setup --dump-config > /home/slavko/dotfiles/config/zellij/config.kdl
 plugins: pl-zjstatus pl-zj-docker pl-zellij-forgot pl-zellij-bookmarks pl-harpoon pl-ghost pl-zellij-cb pl-zjstatus-hints
 	@echo "Installed plugins"
