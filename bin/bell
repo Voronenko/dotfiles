@@ -1,0 +1,27 @@
+#!/bin/sh
+# bell [name] — play a system sound via pipewire directly; audible inside
+# zellij, which swallows the terminal BEL. Searches the freedesktop, Pop and
+# GNOME alert themes by basename (.oga/.ogg).
+#   bell          classic bell          bell done    finished chime
+#   bell <name>   any sound by name     bell -l      list names
+THEMES="/usr/share/sounds/freedesktop/stereo
+/usr/share/sounds/Pop/stereo/action
+/usr/share/sounds/Pop/stereo/alert
+/usr/share/sounds/Pop/stereo/notification
+/usr/share/sounds/gnome/default/alerts"
+
+case "$1" in
+    "")         exec paplay /usr/share/sounds/freedesktop/stereo/bell.oga ;;
+    done)       exec paplay /usr/share/sounds/freedesktop/stereo/complete.oga ;;
+    -l|list)
+        for d in $THEMES; do ls "$d" 2>/dev/null; done | sed 's/\.\(oga\|ogg\)$//' | sort -u
+        exit 0 ;;
+    *)
+        for d in $THEMES; do
+            for ext in oga ogg; do
+                [ -f "$d/$1.$ext" ] && exec paplay "$d/$1.$ext"
+            done
+        done
+        echo "bell: unknown sound '$1' (bell -l lists names)" >&2
+        exit 1 ;;
+esac

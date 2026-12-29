@@ -1,0 +1,964 @@
+#!/usr/bin/env bash
+#
+# hostalias - list, add/update and remove custom IP->hostname aliases.
+#
+# Manages entries in /etc/hosts (or a test fixture via --file/HOSTALIAS_FILE).
+# One IP may carry several hostnames; names can be added or removed dynamically.
+# The real hosts file is written through `sudo /usr/bin/tee` using the scoped
+# sudoers aliases HOSTS_UPDATE (full overwrite) and HOSTS_APPEND (append).
+#
+# No arguments prints the full help. See `hostalias --help`.
+
+set -euo pipefail
+
+VERSION="1.0.0"
+TEE_BIN="/usr/bin/tee"
+DEFAULT_HOSTS_FILE="/etc/hosts"
+
+HOSTS_FILE="${HOSTALIAS_FILE:-$DEFAULT_HOSTS_FILE}"
+BACKUP_DIR="${HOSTALIAS_BACKUP_DIR:-$HOME/.hostalias-backups}"
+
+# Global flags (parsed from anywhere on the command line).
+DRY_RUN=0
+FORCE=0
+SHOW_ALL=0
+COMMENT_RAW=""
+
+# System entries that must not be removed without --force.
+PROTECTED_IPS=(127.0.0.1 127.0.1.1 ::1)
+PROTECTED_NAMES=(
+  localhost
+  localhost.localdomain
+  ip6-localhost
+  ip6-loopback
+  ip6-allnodes
+  ip6-allrouters
+  ip6-localnet
+  ip6-mcastprefix
+)
+
+# Parse globals set by parse_line().
+P_IS_ACTIVE=0
+P_LEAD=""
+P_IP=""
+P_COMMENT=""
+P_NAMES=()
+
+# ---------------------------------------------------------------------------
+# Help
+# ---------------------------------------------------------------------------
+
+usage() {
+  cat <<'EOF'
+hostalias 1.0.0 - manage custom IP -> hostname aliases in /etc/hosts
+
+USAGE
+  hostalias [global options] <command> [command arguments]
+
+  Running hostalias with no arguments prints this help.
+
+COMMANDS
+  list [-a|--all]
+      List host entries as: line number, IP, hostnames, and any trailing
+      comment (e.g. a VAGRANT or HOSTALIAS marker). Comment and blank lines
+      are hidden unless -a/--all is given.
+
+  add <ip> <name> [<name> ...] [-c|--comment <text>]
+      Idempotent create/update (upsert). If <ip> already has an entry, the
+      missing <name>(s) are merged onto its line; names already present are
+      skipped. If the IP is new, a new line is appended. One IP can serve
+      several hostnames. Aliases: update, modify, upsert, create.
+
+      With -c/--comment, tag the entry with a trailing
+      '# HOSTALIAS: <text>' marker, modeled on the VAGRANT marker, so
+      molecule/vagrant provisioning can identify and later clean up the
+      entries it creates. The tag is set on new lines and on lines already
+      managed by hostalias (an existing HOSTALIAS marker is updated). A line
+      carrying a foreign comment such as '# VAGRANT:' is left untouched: its
+      comment is preserved and the requested tag is not forced onto it.
+
+  remove <ip> [<name> ...]
+  remove <name> [<name> ...]
+      Remove hostnames, or an entire IP entry.
+        remove <ip>                 remove all line(s) for that IP
+        remove <ip> <name>...       remove those names from the IP's lines
+        remove <name>...           remove those names from any entry
+      If a line loses all of its names it is deleted. A hostname present on
+      several lines/IPs is removed from all of them; use the
+      `remove <ip> <name>` form to target a single IP. Aliases: rm, delete,
+      del, erase. Removal is idempotent: removing an absent name/entry is
+      not an error.
+
+  help
+      Print this help text.
+
+GLOBAL OPTIONS (may appear before or after the command)
+  -f, --file <path>   Target hosts file. Default: $HOSTALIAS_FILE or /etc/hosts.
+      --file=<path>   Same as above, equals form.
+  -n, --dry-run       Print the resulting file and the exact tee/sudo command
+                      that would run, without writing anything.
+      --force         Allow removing protected system names/IPs such as
+                      localhost, 127.0.0.1, 127.0.1.1 or ::1.
+  -a, --all           list: also show comment and blank lines with numbers.
+  -c, --comment <text>  add: tag the entry with '# HOSTALIAS: <text>'.
+  -y, --yes           Accepted for compatibility; hostalias is non-interactive
+                      and never prompts.
+  -h, --help          Show this help.
+  -V, --version       Show version.
+
+ENVIRONMENT
+  HOSTALIAS_FILE        Default target file (overridden by --file).
+  HOSTALIAS_BACKUP_DIR  Directory for timestamped backups
+                       (default: $HOME/.hostalias-backups).
+
+HOW IT WRITES
+  The hosts file is world-readable, so it is read and transformed in memory.
+  Before a real write the original is copied to a timestamped backup, then the
+  change is applied through tee:
+    brand-new IP line : sudo /usr/bin/tee -a /etc/hosts   (append)
+    edit / removal    : sudo /usr/bin/tee    /etc/hosts   (full-file overwrite)
+  Required sudoers rules (NOPASSWD):
+    Cmnd_Alias HOSTS_UPDATE = /usr/bin/tee /etc/hosts
+    Cmnd_Alias HOSTS_APPEND = /usr/bin/tee -a /etc/hosts
+    slavko ALL=(root) NOPASSWD: HOSTS_UPDATE, HOSTS_APPEND
+  sudo is selected automatically by probing writability: /etc/hosts is not
+  writable by a normal user, so writes go through `sudo /usr/bin/tee`; a
+  writable --file target (e.g. a /tmp test fixture) or root is written directly.
+  No manual sudo/no-sudo flag is required. Lines not touched by an operation are
+  preserved byte-for-byte, including comments, blank lines and VAGRANT markers.
+
+EXAMPLES
+  hostalias list
+  hostalias list --all
+  hostalias add 192.168.56.10 web1.local web1
+  hostalias add 192.168.56.91 edu-api.fiks.im
+  hostalias remove web1.local
+  hostalias remove 192.168.56.91 edu.fiks.im
+  hostalias remove 192.168.56.10
+  hostalias --dry-run add 10.0.0.5 new.local
+  hostalias -f /tmp/hosts.test list
+  hostalias -f /tmp/hosts.test add 192.168.56.10 web1.local
+  hostalias add 192.168.56.10 web1.local -c "molecule: default / web-1"
+  hostalias -f /tmp/hosts.test add 192.168.56.10 web1.local -c "molecule default"
+
+EXIT CODES
+  0  success, no-op (already in desired state), or help shown with no args
+  1  runtime error: protected entry without --force, unreadable file, write failed
+  2  usage error: unknown command/option, or missing/invalid arguments
+EOF
+}
+
+# ---------------------------------------------------------------------------
+# Small helpers / validation
+# ---------------------------------------------------------------------------
+
+in_array() {
+  local needle="${1,,}"
+  shift
+  local item
+  for item in "$@"; do
+    if [[ "${item,,}" == "$needle" ]]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+is_valid_ip() {
+  local s="$1"
+  if [[ "$s" =~ ^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})$ ]]; then
+    local o
+    for o in "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}" "${BASH_REMATCH[4]}"; do
+      if (( 10#$o > 255 )); then
+        return 1
+      fi
+    done
+    return 0
+  fi
+  # Loose IPv6 check: hostnames never contain a colon, so this reliably
+  # distinguishes e.g. ::1 from a DNS name for the purposes of this tool.
+  if [[ "$s" == *:* && "$s" =~ ^[0-9a-fA-F:]+$ ]]; then
+    return 0
+  fi
+  return 1
+}
+
+validate_name() {
+  local n="$1"
+  [[ -z "$n" ]] && return 1
+  case "$n" in
+    -*) return 1 ;;
+  esac
+  # Allow the usual DNS label characters plus underscore (the real hosts file
+  # contains e.g. transactioniq_db). Rejects spaces, '#' and shell metachars so
+  # a name cannot inject extra lines or comments.
+  [[ "$n" =~ ^[A-Za-z0-9._-]+$ ]]
+}
+
+is_protected_ip() {
+  local ip="${1,,}"
+  local p
+  for p in "${PROTECTED_IPS[@]}"; do
+    if [[ "${p,,}" == "$ip" ]]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+is_protected_name() {
+  local n="${1,,}"
+  local p
+  for p in "${PROTECTED_NAMES[@]}"; do
+    if [[ "${p,,}" == "$n" ]]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+# Parse one hosts line into globals:
+#   P_IS_ACTIVE  1 if this is an IP+names line, 0 if blank/comment
+#   P_LEAD       leading whitespace
+#   P_IP         first field (active lines)
+#   P_NAMES      array of hostnames/aliases
+#   P_COMMENT    trailing comment including the leading '#', or ""
+parse_line() {
+  local line="$1"
+  P_IS_ACTIVE=0
+  P_LEAD=""
+  P_IP=""
+  P_COMMENT=""
+  P_NAMES=()
+
+  local rest="$line"
+  if [[ "$line" =~ ^([[:space:]]*)(.*)$ ]]; then
+    P_LEAD="${BASH_REMATCH[1]}"
+    rest="${BASH_REMATCH[2]}"
+  fi
+
+  if [[ -z "$rest" ]]; then
+    return 0
+  fi
+  if [[ "$rest" == "#"* ]]; then
+    return 0
+  fi
+
+  local data="$rest"
+  if [[ "$rest" == *"#"* ]]; then
+    P_COMMENT="#${rest#*#}"
+    data="${rest%%#*}"
+  fi
+
+  local tokens=()
+  read -r -a tokens <<< "$data" || true
+  if [[ ${#tokens[@]} -eq 0 ]]; then
+    return 0
+  fi
+
+  P_IS_ACTIVE=1
+  P_IP="${tokens[0]}"
+  if [[ ${#tokens[@]} -gt 1 ]]; then
+    P_NAMES=("${tokens[@]:1}")
+  fi
+}
+
+# Rebuild a modified active line, preserving leading whitespace, IP and the
+# trailing comment. Spacing is normalized on the touched line only.
+reconstruct_line() {
+  local lead="$1" ip="$2" names="$3" comment="$4"
+  local line="${lead}${ip}"
+  if [[ -n "$names" ]]; then
+    line+=" ${names}"
+  fi
+  if [[ -n "$comment" ]]; then
+    line+="  ${comment}"
+  fi
+  printf '%s' "$line"
+}
+
+trim() {
+  local s="$1"
+  s="${s#"${s%%[![:space:]]*}"}"
+  s="${s%"${s##*[![:space:]]}"}"
+  printf '%s' "$s"
+}
+
+# Turn a user-supplied comment into the raw HOSTALIAS marker info (no leading
+# '#', no repeated HOSTALIAS: prefix). The '# HOSTALIAS: ' wrapper is added
+# by the caller.
+normalize_comment() {
+  local s
+  s="$(trim "$1")"
+
+  # Strip one or more leading '#' comment characters.
+  while [[ "$s" == \#* ]]; do
+    s="${s#\#}"
+    s="$(trim "$s")"
+  done
+
+  # If the caller already included the HOSTALIAS: marker, drop it so we never
+  # emit HOSTALIAS: HOSTALIAS: ... (prefix match is case-insensitive).
+  local lower="${s,,}"
+  if [[ "$lower" == hostalias:* ]]; then
+    s="${s#*:}"
+    s="$(trim "$s")"
+  fi
+
+  printf '%s' "$s"
+}
+
+# Decide the trailing comment to write for an existing line.
+# Sets globals:
+#   NEW_COMMENT      full comment to pass to reconstruct_line ("" if none)
+#   COMMENT_CHANGED  1 if NEW_COMMENT differs from the supplied existing comment
+#   COMMENT_SKIPPED  1 if a foreign comment (e.g. VAGRANT) blocked the tag
+apply_comment() {
+  local existing="$1" info="$2"
+  NEW_COMMENT="$existing"
+  COMMENT_CHANGED=0
+  COMMENT_SKIPPED=0
+
+  [[ -z "$info" ]] && return 0
+
+  local desired="# HOSTALIAS: $info"
+
+  if [[ -z "$existing" ]]; then
+    NEW_COMMENT="$desired"
+    COMMENT_CHANGED=1
+    return 0
+  fi
+
+  # A comment whose first token is HOSTALIAS: is owned by this tool; replace it.
+  local body="${existing#\#}"
+  body="$(trim "$body")"
+  local body_lower="${body,,}"
+  if [[ "$body_lower" == hostalias:* ]]; then
+    if [[ "$existing" != "$desired" ]]; then
+      NEW_COMMENT="$desired"
+      COMMENT_CHANGED=1
+    fi
+    return 0
+  fi
+
+  # Foreign or mixed comment (VAGRANT, arbitrary text, ...): never clobber it.
+  # The caller still merges names but leaves this comment untouched and warns.
+  COMMENT_SKIPPED=1
+}
+
+# ---------------------------------------------------------------------------
+# File loading, backup and privileged writing
+# ---------------------------------------------------------------------------
+
+FILE_EXISTS=0
+ENDS_NL=1
+LINES=()
+
+load_lines() {
+  LINES=()
+  FILE_EXISTS=0
+  ENDS_NL=1
+
+  if [[ ! -e "$HOSTS_FILE" ]]; then
+    return 0
+  fi
+  FILE_EXISTS=1
+
+  if [[ ! -r "$HOSTS_FILE" ]]; then
+    echo "Error: cannot read $HOSTS_FILE (permission denied)." >&2
+    exit 1
+  fi
+
+  mapfile -t LINES < "$HOSTS_FILE"
+
+  if [[ -s "$HOSTS_FILE" ]]; then
+    if [[ -z "$(tail -c1 "$HOSTS_FILE")" ]]; then
+      ENDS_NL=1
+    else
+      ENDS_NL=0
+    fi
+  fi
+}
+
+LAST_BACKUP=""
+backup_original() {
+  LAST_BACKUP=""
+  if [[ ! -e "$HOSTS_FILE" ]]; then
+    return 0
+  fi
+
+  mkdir -p "$BACKUP_DIR" 2>/dev/null || true
+  local ts bf
+  ts="$(date +%Y%m%d-%H%M%S)"
+  bf="$BACKUP_DIR/$(basename "$HOSTS_FILE").$ts.$$.bak"
+
+  if cat "$HOSTS_FILE" > "$bf" 2>/dev/null; then
+    LAST_BACKUP="$bf"
+    if [[ -n "$SUDO" ]]; then
+      echo "Backup: $bf (restore: sudo $TEE_BIN $HOSTS_FILE < $bf)" >&2
+    else
+      echo "Backup: $bf" >&2
+    fi
+  else
+    echo "Warning: could not create backup at $bf" >&2
+  fi
+}
+
+SUDO=""
+# Decide whether the write needs sudo by probing actual writability rather
+# than via a manual flag. The primary target /etc/hosts is not writable by a
+# normal user, so this selects `sudo`; a writable target (e.g. a /tmp test
+# fixture) or root is written directly through tee.
+determine_sudo() {
+  SUDO=""
+
+  if [[ "$EUID" -eq 0 ]]; then
+    return 0
+  fi
+
+  local writable=0
+  if [[ -e "$HOSTS_FILE" ]]; then
+    if [[ -w "$HOSTS_FILE" ]]; then
+      writable=1
+    fi
+  elif [[ -w "$(dirname "$HOSTS_FILE")" ]]; then
+    writable=1
+  fi
+
+  if [[ $writable -eq 0 ]]; then
+    SUDO="sudo"
+  fi
+}
+
+# Append a payload (already newline-terminated) using `tee -a`.
+write_append() {
+  local payload="$1"
+  determine_sudo
+
+  local sudolabel="no"
+  if [[ -n "$SUDO" ]]; then sudolabel="yes"; fi
+
+  if [[ "$DRY_RUN" == "1" ]]; then
+    echo "[dry-run] append to $HOSTS_FILE (sudo: $sudolabel)"
+    echo "[dry-run] command: ${SUDO:+$SUDO }$TEE_BIN -a $HOSTS_FILE"
+    printf '%s' "$payload"
+    return 0
+  fi
+
+  backup_original
+
+  local -a cmd=()
+  if [[ -n "$SUDO" ]]; then cmd+=("$SUDO"); fi
+  cmd+=("$TEE_BIN" -a "$HOSTS_FILE")
+
+  if ! printf '%s' "$payload" | "${cmd[@]}" >/dev/null; then
+    echo "Error: failed to append to $HOSTS_FILE via: ${cmd[*]}" >&2
+    if [[ -n "$LAST_BACKUP" ]]; then
+      echo "Original content backed up at: $LAST_BACKUP" >&2
+    fi
+    exit 1
+  fi
+}
+
+# Overwrite the whole file with new_content using `tee`.
+write_overwrite() {
+  local content="$1"
+  determine_sudo
+
+  local sudolabel="no"
+  if [[ -n "$SUDO" ]]; then sudolabel="yes"; fi
+
+  if [[ "$DRY_RUN" == "1" ]]; then
+    echo "[dry-run] overwrite $HOSTS_FILE (sudo: $sudolabel)"
+    echo "[dry-run] command: ${SUDO:+$SUDO }$TEE_BIN $HOSTS_FILE"
+    echo "----- new $HOSTS_FILE -----"
+    printf '%s' "$content"
+    echo "---------------------------"
+    return 0
+  fi
+
+  backup_original
+
+  local -a cmd=()
+  if [[ -n "$SUDO" ]]; then cmd+=("$SUDO"); fi
+  cmd+=("$TEE_BIN" "$HOSTS_FILE")
+
+  if ! printf '%s' "$content" | "${cmd[@]}" >/dev/null; then
+    echo "Error: failed to write $HOSTS_FILE via: ${cmd[*]}" >&2
+    if [[ -n "$LAST_BACKUP" ]]; then
+      echo "Original content backed up at: $LAST_BACKUP" >&2
+    fi
+    exit 1
+  fi
+}
+
+# ---------------------------------------------------------------------------
+# Commands
+# ---------------------------------------------------------------------------
+
+cmd_list() {
+  load_lines
+
+  if [[ ${#LINES[@]} -eq 0 ]]; then
+    echo "(no entries: $HOSTS_FILE is empty or does not exist)"
+    return 0
+  fi
+
+  local i line names cdisp
+  for ((i = 0; i < ${#LINES[@]}; i++)); do
+    line="${LINES[$i]}"
+    parse_line "$line"
+
+    if [[ $P_IS_ACTIVE -eq 1 ]]; then
+      names="${P_NAMES[*]}"
+      cdisp=""
+      if [[ -n "$P_COMMENT" ]]; then
+        cdisp="  ${P_COMMENT}"
+      fi
+      printf '%3d  %-15s  %s%s\n' "$((i + 1))" "$P_IP" "$names" "$cdisp"
+    elif [[ "$SHOW_ALL" == "1" ]]; then
+      printf '%3d  %s\n' "$((i + 1))" "$line"
+    fi
+  done
+}
+
+cmd_add() {
+  local ip="${1:-}"
+  if [[ -z "$ip" ]]; then
+    echo "Error: add requires <ip> and at least one <name>." >&2
+    echo "Usage: hostalias add <ip> <name> [<name> ...]" >&2
+    exit 2
+  fi
+  shift
+
+  if [[ $# -lt 1 ]]; then
+    echo "Error: add requires at least one <name> for $ip." >&2
+    echo "Usage: hostalias add <ip> <name> [<name> ...]" >&2
+    exit 2
+  fi
+
+  if ! is_valid_ip "$ip"; then
+    echo "Error: invalid IP address: $ip" >&2
+    exit 2
+  fi
+
+  local -a req_names=()
+  local n
+  for n in "$@"; do
+    if ! validate_name "$n"; then
+      echo "Error: invalid hostname/alias: $n" >&2
+      exit 2
+    fi
+    req_names+=("$n")
+  done
+
+  local COMMENT_INFO=""
+  if [[ -n "$COMMENT_RAW" ]]; then
+    if [[ "$COMMENT_RAW" == *$'\n'* || "$COMMENT_RAW" == *$'\r'* ]]; then
+      echo "Error: --comment must be a single line (no newlines)." >&2
+      exit 2
+    fi
+    COMMENT_INFO="$(normalize_comment "$COMMENT_RAW")"
+    if [[ -z "$COMMENT_INFO" ]]; then
+      echo "Error: --comment has no content." >&2
+      exit 2
+    fi
+  fi
+
+  load_lines
+
+  # First pass: locate the IP and gather every name already mapped to it.
+  local first_idx=-1
+  local -a existing_names=()
+  local i en
+  for ((i = 0; i < ${#LINES[@]}; i++)); do
+    parse_line "${LINES[$i]}"
+    if [[ $P_IS_ACTIVE -eq 1 && "${P_IP,,}" == "${ip,,}" ]]; then
+      if [[ $first_idx -eq -1 ]]; then
+        first_idx=$i
+      fi
+      for en in "${P_NAMES[@]}"; do
+        existing_names+=("${en,,}")
+      done
+    fi
+  done
+
+  # Determine requested names not already present (dedupe within the request).
+  local -a missing=()
+  local rn
+  for rn in "${req_names[@]}"; do
+    if in_array "$rn" "${existing_names[@]}"; then
+      continue
+    fi
+    if in_array "$rn" "${missing[@]}"; then
+      continue
+    fi
+    missing+=("$rn")
+  done
+
+  # For an existing IP, pre-compute the target line's comment change.
+  # TARGET_NEW_COMMENT is the full trailing comment (with '#') to write back;
+  # TARGET_COMMENT_CHANGED says it differs; TARGET_COMMENT_SKIPPED means a
+  # foreign comment (e.g. VAGRANT) prevented applying the requested tag.
+  local TARGET_NEW_COMMENT=""
+  local TARGET_COMMENT_CHANGED=0
+  local TARGET_COMMENT_SKIPPED=0
+  if [[ $first_idx -ge 0 ]]; then
+    parse_line "${LINES[$first_idx]}"
+    apply_comment "$P_COMMENT" "$COMMENT_INFO"
+    TARGET_NEW_COMMENT="$NEW_COMMENT"
+    TARGET_COMMENT_CHANGED="$COMMENT_CHANGED"
+    TARGET_COMMENT_SKIPPED="$COMMENT_SKIPPED"
+  fi
+
+  if [[ ${#missing[@]} -eq 0 && $TARGET_COMMENT_CHANGED -eq 0 ]]; then
+    if [[ $TARGET_COMMENT_SKIPPED -eq 1 ]]; then
+      echo "No new names to add for $ip."
+      echo "Warning: the $ip entry carries a non-HOSTALIAS comment (e.g. VAGRANT); the existing comment was preserved and the requested HOSTALIAS tag was not applied." >&2
+    else
+      echo "No changes: all requested name(s) already mapped to $ip."
+    fi
+    exit 0
+  fi
+
+  if [[ $first_idx -eq -1 ]]; then
+    # Brand new IP: append a single line via `tee -a`.
+    local newline="$ip ${missing[*]}"
+    if [[ -n "$COMMENT_INFO" ]]; then
+      newline+="  # HOSTALIAS: $COMMENT_INFO"
+    fi
+    local prefix=""
+    if [[ $FILE_EXISTS -eq 1 && ${#LINES[@]} -gt 0 && $ENDS_NL -eq 0 ]]; then
+      prefix=$'\n'
+    fi
+    write_append "${prefix}${newline}"$'\n'
+    if [[ "$DRY_RUN" != "1" ]]; then
+      echo "Added new entry to $HOSTS_FILE: $newline"
+    fi
+    return 0
+  fi
+
+  # Existing IP: merge missing names onto its first line, full-file rewrite.
+  local -a NEW=()
+  local idx
+  for ((idx = 0; idx < ${#LINES[@]}; idx++)); do
+    if [[ $idx -eq $first_idx ]]; then
+      parse_line "${LINES[$idx]}"
+      local -a merged=("${P_NAMES[@]}" "${missing[@]}")
+      local rec
+      rec="$(reconstruct_line "$P_LEAD" "$P_IP" "${merged[*]}" "$TARGET_NEW_COMMENT")"
+      NEW+=("$rec")
+    else
+      NEW+=("${LINES[$idx]}")
+    fi
+  done
+
+  local content=""
+  local l
+  for l in "${NEW[@]}"; do
+    content+="$l"$'\n'
+  done
+
+  if [[ -z "$content" && $FILE_EXISTS -eq 1 && ${#LINES[@]} -gt 0 ]]; then
+    echo "Error: refusing to write empty hosts content; aborting." >&2
+    exit 1
+  fi
+
+  write_overwrite "$content"
+  if [[ "$DRY_RUN" != "1" ]]; then
+    if [[ ${#missing[@]} -gt 0 ]]; then
+      echo "Updated $ip in $HOSTS_FILE; added: ${missing[*]}"
+    else
+      echo "Updated comment for $ip in $HOSTS_FILE."
+    fi
+    if [[ $TARGET_COMMENT_SKIPPED -eq 1 ]]; then
+      echo "Warning: the $ip entry carries a non-HOSTALIAS comment (e.g. VAGRANT); the existing comment was preserved and the requested HOSTALIAS tag was not applied." >&2
+    fi
+  fi
+}
+
+cmd_remove() {
+  local first="${1:-}"
+  if [[ -z "$first" ]]; then
+    echo "Error: remove requires an <ip> or <name>." >&2
+    echo "Usage: hostalias remove <ip> [<name> ...] | hostalias remove <name> ..." >&2
+    exit 2
+  fi
+
+  load_lines
+
+  local -a NEW=()
+  local changed=0
+  local -a removed_info=()
+  local i
+
+  if is_valid_ip "$first"; then
+    # ---- IP-led forms -----------------------------------------------------
+    local target_ip="$first"
+    shift
+    local -a names=("$@")
+
+    if [[ ${#names[@]} -eq 0 ]]; then
+      # remove <ip>: drop every line for this IP.
+      if is_protected_ip "$target_ip" && [[ $FORCE -ne 1 ]]; then
+        echo "Error: $target_ip is a protected system address; removing all of" >&2
+        echo "its entries could break local name resolution." >&2
+        echo "Re-run with --force to remove all entries for $target_ip anyway." >&2
+        exit 1
+      fi
+
+      local found=0
+      for ((i = 0; i < ${#LINES[@]}; i++)); do
+        parse_line "${LINES[$i]}"
+        if [[ $P_IS_ACTIVE -eq 1 && "${P_IP,,}" == "${target_ip,,}" ]]; then
+          found=1
+          changed=1
+          removed_info+=("removed line: ${LINES[$i]}")
+        else
+          NEW+=("${LINES[$i]}")
+        fi
+      done
+
+      if [[ $found -eq 0 ]]; then
+        echo "No changes: no entry found for IP $target_ip."
+        exit 0
+      fi
+    else
+      # remove <ip> <name>...: remove specific names from the IP's lines.
+      local nm
+      for nm in "${names[@]}"; do
+        if ! validate_name "$nm"; then
+          echo "Error: invalid hostname/alias: $nm" >&2
+          exit 2
+        fi
+        if is_protected_name "$nm" && [[ $FORCE -ne 1 ]]; then
+          echo "Error: '$nm' is a protected system hostname." >&2
+          echo "Re-run with --force to remove it anyway." >&2
+          exit 1
+        fi
+      done
+
+      local any_removed=0
+      for ((i = 0; i < ${#LINES[@]}; i++)); do
+        parse_line "${LINES[$i]}"
+        if [[ $P_IS_ACTIVE -eq 1 && "${P_IP,,}" == "${target_ip,,}" ]]; then
+          local -a kept=()
+          local pn line_changed=0
+          for pn in "${P_NAMES[@]}"; do
+            if in_array "$pn" "${names[@]}"; then
+              any_removed=1
+              changed=1
+              line_changed=1
+              removed_info+=("removed '$pn' from $target_ip")
+            else
+              kept+=("$pn")
+            fi
+          done
+
+          if [[ $line_changed -eq 0 ]]; then
+            NEW+=("${LINES[$i]}")
+          elif [[ ${#kept[@]} -eq 0 ]]; then
+            removed_info+=("removed empty entry for $target_ip")
+          else
+            local rec
+            rec="$(reconstruct_line "$P_LEAD" "$P_IP" "${kept[*]}" "$P_COMMENT")"
+            NEW+=("$rec")
+          fi
+        else
+          NEW+=("${LINES[$i]}")
+        fi
+      done
+
+      if [[ $any_removed -eq 0 ]]; then
+        echo "No changes: none of (${names[*]}) found on $target_ip."
+        exit 0
+      fi
+    fi
+  else
+    # ---- Name-only form: remove <name>... from any entry ------------------
+    local -a names=("$@")
+
+    local nm
+    for nm in "${names[@]}"; do
+      if ! validate_name "$nm"; then
+        echo "Error: invalid hostname/alias: $nm" >&2
+        exit 2
+      fi
+      if is_protected_name "$nm" && [[ $FORCE -ne 1 ]]; then
+        echo "Error: '$nm' is a protected system hostname." >&2
+        echo "Re-run with --force to remove it anyway." >&2
+        exit 1
+      fi
+    done
+
+    local any_removed=0
+    for ((i = 0; i < ${#LINES[@]}; i++)); do
+      parse_line "${LINES[$i]}"
+
+      if [[ $P_IS_ACTIVE -ne 1 ]]; then
+        NEW+=("${LINES[$i]}")
+        continue
+      fi
+
+      local -a kept=()
+      local pn line_changed=0
+      for pn in "${P_NAMES[@]}"; do
+        if in_array "$pn" "${names[@]}"; then
+          any_removed=1
+          changed=1
+          line_changed=1
+          removed_info+=("removed '$pn' (${P_IP})")
+        else
+          kept+=("$pn")
+        fi
+      done
+
+      if [[ $line_changed -eq 0 ]]; then
+        NEW+=("${LINES[$i]}")
+      elif [[ ${#kept[@]} -eq 0 ]]; then
+        removed_info+=("removed empty entry for ${P_IP}")
+      else
+        local rec
+        rec="$(reconstruct_line "$P_LEAD" "$P_IP" "${kept[*]}" "$P_COMMENT")"
+        NEW+=("$rec")
+      fi
+    done
+
+    if [[ $any_removed -eq 0 ]]; then
+      echo "No changes: name(s) not found: ${names[*]}"
+      exit 0
+    fi
+  fi
+
+  if [[ $changed -eq 0 ]]; then
+    echo "No changes."
+    exit 0
+  fi
+
+  local content=""
+  local l
+  for l in "${NEW[@]}"; do
+    content+="$l"$'\n'
+  done
+
+  if [[ -z "$content" && $FILE_EXISTS -eq 1 && ${#LINES[@]} -gt 0 ]]; then
+    echo "Error: refusing to write empty hosts content; aborting." >&2
+    exit 1
+  fi
+
+  write_overwrite "$content"
+
+  if [[ "$DRY_RUN" != "1" ]]; then
+    local ri
+    for ri in "${removed_info[@]}"; do
+      echo "  - $ri"
+    done
+    echo "Updated $HOSTS_FILE."
+  fi
+}
+
+# ---------------------------------------------------------------------------
+# Argument parsing (global flags may appear before or after the command)
+# ---------------------------------------------------------------------------
+
+POSITIONAL=()
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    -V|--version)
+      echo "hostalias $VERSION"
+      exit 0
+      ;;
+    -f|--file)
+      if [[ $# -lt 2 ]]; then
+        echo "Error: $1 requires a path argument." >&2
+        exit 2
+      fi
+      HOSTS_FILE="$2"
+      shift 2
+      ;;
+    --file=*|--hosts-file=*)
+      HOSTS_FILE="${1#*=}"
+      shift
+      ;;
+    -n|--dry-run)
+      DRY_RUN=1
+      shift
+      ;;
+    --force)
+      FORCE=1
+      shift
+      ;;
+    -a|--all)
+      SHOW_ALL=1
+      shift
+      ;;
+    -c|--comment)
+      if [[ $# -lt 2 ]]; then
+        echo "Error: $1 requires a value." >&2
+        exit 2
+      fi
+      COMMENT_RAW="$2"
+      shift 2
+      ;;
+    --comment=*)
+      COMMENT_RAW="${1#*=}"
+      shift
+      ;;
+    -y|--yes|--assume-yes)
+      # Accepted for agent/script compatibility; hostalias is non-interactive.
+      shift
+      ;;
+    --)
+      shift
+      while [[ $# -gt 0 ]]; do
+        POSITIONAL+=("$1")
+        shift
+      done
+      ;;
+    -*)
+      echo "Error: unknown option: $1" >&2
+      echo "Run 'hostalias --help' for usage." >&2
+      exit 2
+      ;;
+    *)
+      POSITIONAL+=("$1")
+      shift
+      ;;
+  esac
+done
+
+if [[ ${#POSITIONAL[@]} -eq 0 ]]; then
+  usage
+  exit 0
+fi
+
+COMMAND="${POSITIONAL[0]}"
+SUB_ARGS=()
+if [[ ${#POSITIONAL[@]} -gt 1 ]]; then
+  SUB_ARGS=("${POSITIONAL[@]:1}")
+fi
+
+case "$COMMAND" in
+  list|ls)
+    cmd_list "${SUB_ARGS[@]}"
+    ;;
+  add|update|modify|upsert|create)
+    cmd_add "${SUB_ARGS[@]}"
+    ;;
+  remove|rm|delete|del|erase)
+    cmd_remove "${SUB_ARGS[@]}"
+    ;;
+  help)
+    usage
+    exit 0
+    ;;
+  *)
+    echo "Error: unknown command: $COMMAND" >&2
+    echo "Run 'hostalias --help' for usage." >&2
+    exit 2
+    ;;
+esac

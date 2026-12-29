@@ -1094,3 +1094,21 @@ if [[ -n "${KITTY_WINDOW_ID:-}" ]]; then
         echo "main" > "$KITTY_TMUX_SHIM_STATE/sessions"
     fi
 fi
+
+# Done-bell: play a sound when a foreground command ran >= ZSH_DONE_BELL_SECS
+# (default 10). Needed because zellij swallows the terminal BEL (verified on
+# 0.46.1: BEL is never forwarded to the host terminal), so kitty's
+# enable_audio_bell cannot fire from inside zellij. Visual cue is separate:
+# zellij visual_bell (frame flash + [!]) is on by default.
+zmodload zsh/datetime 2>/dev/null
+typeset -g _done_bell_start
+_done_bell_preexec() { _done_bell_start=$EPOCHSECONDS }
+_done_bell_precmd() {
+    [[ -n "${_done_bell_start:-}" ]] || return 0
+    local d=$(( EPOCHSECONDS - _done_bell_start ))
+    unset _done_bell_start
+    (( d >= ${ZSH_DONE_BELL_SECS:-10} )) && \
+        paplay /usr/share/sounds/freedesktop/stereo/complete.oga 2>/dev/null &!
+}
+add-zsh-hook preexec _done_bell_preexec
+add-zsh-hook precmd _done_bell_precmd
