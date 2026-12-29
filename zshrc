@@ -1104,7 +1104,7 @@ zmodload zsh/datetime 2>/dev/null
 typeset -g _done_bell_start
 _done_bell_preexec() { _done_bell_start=$EPOCHSECONDS }
 _done_bell_precmd() {
-    (( ${+_done_bell_start} )) || return 0
+    [[ -n "${_done_bell_start:-}" ]] || return 0
     local d=$(( EPOCHSECONDS - _done_bell_start ))
     unset _done_bell_start
     (( d >= ${ZSH_DONE_BELL_SECS:-10} )) && \
