@@ -96,6 +96,20 @@ function notify_formatted {
 plugins=(composer docker-compose kubectl kubetail fzf-zsh bgnotify alias-tips pipenv)
 
 source $ZSH/oh-my-zsh.sh
+
+# bgnotify: on Wayland/XWayland the default appid probe returns a random
+# value (no sway/niri/i3), so the "terminal is active" check never matches and
+# bgnotify fires even while you stay in the same terminal. Prefer xprop when a
+# DISPLAY is available so the active-window id is stable.
+function bgnotify_appid {
+  if [[ -n "${DISPLAY:-}" ]] && (( ${+commands[xprop]} )); then
+    xprop -root _NET_ACTIVE_WINDOW 2>/dev/null | cut -d' ' -f5
+  else
+    echo "$EPOCHSECONDS"
+  fi
+}
+bgnotify_termid="$(bgnotify_appid)"
+
 #if type "kubectll" > /dev/null; then # TODO: if kubectl is absent skip
 source ${HOME}/dotfiles/bin/kube-ps1.sh
 #fi
