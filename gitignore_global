@@ -6,3 +6,5 @@
 .python-version-override
 
 **/.claude/settings.local.json
+
+**/.claude/.cc-writes/

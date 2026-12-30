@@ -352,7 +352,7 @@ install-console-ast-grep:
 	@set -euo pipefail; \
 	MAKEFILE_DIR="$$(cd "$$(dirname "$$(realpath "$(lastword $(MAKEFILE_LIST))")")" && pwd)"; \
 	BIN_DIR="$$MAKEFILE_DIR/bin"; mkdir -p "$$BIN_DIR"; \
-	LATEST_VERSION=$$(curl -s $(GH_CURL) "https://api.github.com/repos/ast-grep/ast-grep/releases/latest" | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/'); \
+	LATEST_VERSION=$$(curl -s $(GH_CURL) "https://api.github.com/repos/ast-grep/ast-grep/releases/latest" | grep '"tag_name":' | sed -E 's/.*"tag_name": *"([^"]+)".*/\1/'); \
 	echo "Downloading ast-grep version $$LATEST_VERSION..."; \
 	mkdir -p /tmp/ast-grep; \
 	curl -sLo /tmp/ast-grep/ast-grep.zip "https://github.com/ast-grep/ast-grep/releases/download/$$LATEST_VERSION/app-x86_64-unknown-linux-gnu.zip"; \
@@ -367,7 +367,7 @@ install-console-ripgrep:
 	@set -euo pipefail; \
 	MAKEFILE_DIR="$$(cd "$$(dirname "$$(realpath "$(lastword $(MAKEFILE_LIST))")")" && pwd)"; \
 	BIN_DIR="$$MAKEFILE_DIR/bin"; mkdir -p "$$BIN_DIR"; \
-	LATEST_VERSION=$$(curl -s $(GH_CURL) "https://api.github.com/repos/BurntSushi/ripgrep/releases/latest" | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/'); \
+	LATEST_VERSION=$$(curl -s $(GH_CURL) "https://api.github.com/repos/BurntSushi/ripgrep/releases/latest" | grep '"tag_name":' | sed -E 's/.*"tag_name": *"([^"]+)".*/\1/'); \
 	echo "Downloading ripgrep version $$LATEST_VERSION..."; \
 	tmp="$$(mktemp -d)"; trap 'rm -rf "$$tmp"' EXIT INT TERM; \
 	curl -fsSL "https://github.com/BurntSushi/ripgrep/releases/download/$$LATEST_VERSION/ripgrep-$$LATEST_VERSION-x86_64-unknown-linux-musl.tar.gz" -o "$$tmp/rg.tar.gz"; \
@@ -381,7 +381,7 @@ install-console-tgrep:
 	@set -euo pipefail; \
 	MAKEFILE_DIR="$$(cd "$$(dirname "$$(realpath "$(lastword $(MAKEFILE_LIST))")")" && pwd)"; \
 	BIN_DIR="$$MAKEFILE_DIR/bin"; mkdir -p "$$BIN_DIR"; \
-	LATEST_VERSION=$$(curl -s $(GH_CURL) "https://api.github.com/repos/microsoft/tgrep/releases/latest" | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/'); \
+	LATEST_VERSION=$$(curl -s $(GH_CURL) "https://api.github.com/repos/microsoft/tgrep/releases/latest" | grep '"tag_name":' | sed -E 's/.*"tag_name": *"([^"]+)".*/\1/'); \
 	echo "Downloading tgrep version $$LATEST_VERSION..."; \
 	tmp="$$(mktemp -d)"; trap 'rm -rf "$$tmp"' EXIT INT TERM; \
 	curl -fsSL "https://github.com/microsoft/tgrep/releases/download/$$LATEST_VERSION/tgrep-$$LATEST_VERSION-x86_64-unknown-linux-musl.tar.gz" -o "$$tmp/tg.tar.gz"; \
@@ -503,7 +503,7 @@ install-console-httpie-xh:
 # tasks running tool
 install-console-task:
 	@echo "Fetching latest version for go-task..."
-	@VERSION=$$(curl -s $(GH_CURL) https://api.github.com/repos/go-task/task/releases/latest | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/' | cut -d 'v' -f 2); \
+	@VERSION=$$(curl -s $(GH_CURL) https://api.github.com/repos/go-task/task/releases/latest | grep '"tag_name":' | sed -E 's/.*"tag_name": *"([^"]+)".*/\1/' | cut -d 'v' -f 2); \
 	echo "Latest release version: $$VERSION"; echo "Downloading task binary and completions..."; \
 	mkdir -p /tmp/task; \
 	curl -sLo /tmp/task.tar.gz https://github.com/go-task/task/releases/download/$$VERSION/task_linux_amd64.tar.gz; \
@@ -615,7 +615,7 @@ install-docker-ctop:
 	chmod +x ~/dotfiles/bin/ctop
 
 install-nvm-fnm:
-	@LATEST_VERSION=$$(curl -s $(GH_CURL) "https://api.github.com/repos/Schniz/fnm/releases/latest" | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/'); \
+	@LATEST_VERSION=$$(curl -s $(GH_CURL) "https://api.github.com/repos/Schniz/fnm/releases/latest" | grep '"tag_name":' | sed -E 's/.*"tag_name": *"([^"]+)".*/\1/'); \
 	echo "Downloading fnm version $$LATEST_VERSION..."; \
 	mkdir -p /tmp/fnm; \
 	curl -sLo /tmp/fnm/fnm.zip "https://github.com/Schniz/fnm/releases/download/$$LATEST_VERSION/fnm-linux.zip"; \
@@ -687,7 +687,7 @@ install-k3d-local:
 	@set -e; \
 	BIN_DIR="$$HOME/dotfiles/bin"; \
 	mkdir -p "$$BIN_DIR"; \
-	VERSION="$$(curl -fsSL $(GH_CURL) https://api.github.com/repos/k3d-io/k3d/releases/latest | grep '"tag_name"' | sed -E 's/.*"([^"]+)".*/\1/')"; \
+	VERSION="$$(curl -fsSL $(GH_CURL) https://api.github.com/repos/k3d-io/k3d/releases/latest | grep '"tag_name"' | sed -E 's/.*"tag_name": *"([^"]+)".*/\1/')"; \
 	echo "Installing k3d $$VERSION for linux-amd64 into $$BIN_DIR"; \
 	curl -fsSL -o "$$BIN_DIR/k3d" \
 		"https://github.com/k3d-io/k3d/releases/download/$$VERSION/k3d-linux-amd64"; \
