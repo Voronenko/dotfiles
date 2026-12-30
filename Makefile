@@ -506,7 +506,7 @@ install-console-httpie-xh:
 install-console-task:
 	@echo "Fetching latest version for go-task..."
 	@set -euo pipefail; \
-	VERSION=$$(curl -sf $(GH_CURL) https://api.github.com/repos/go-task/task/releases/latest | grep '"tag_name":' | sed -E 's/.*"tag_name": *"([^"]+)".*/\1/' | cut -d 'v' -f 2); \
+	VERSION=$$(curl -sf $(GH_CURL) https://api.github.com/repos/go-task/task/releases/latest | grep '"tag_name":' | sed -E 's/.*"tag_name": *"([^"]+)".*/\1/'); \
 	[ -n "$$VERSION" ] || { echo "Empty version (GitHub API rate limit?)"; exit 1; }; \
 	echo "Latest release version: $$VERSION"; echo "Downloading task binary and completions..."; \
 	mkdir -p /tmp/task; \
@@ -1975,6 +1975,32 @@ molecule-bootstrapfull-destroy:
 
 molecule-bootstrapfull-login:
 	$(MOL_LOCK) bash -c 'cd tests && poetry run molecule login -s bootstrapfull'
+
+# Release tooling: git-chglog (.chglog/) renders CHANGELOG.md from the
+# conventional commit history; tags follow the repo's vYYYYMMDD convention.
+install-chglog:
+	@set -euo pipefail; \
+	CHGLOG_VERSION=$$(curl -sf $(GH_CURL) https://api.github.com/repos/git-chglog/git-chglog/releases/latest | grep '"tag_name":' | sed -E 's/.*"tag_name": *"([^"]+)".*/\1/'); \
+	[ -n "$$CHGLOG_VERSION" ] || { echo "Empty version (GitHub API rate limit?)"; exit 1; }; \
+	echo "Downloading git-chglog version $$CHGLOG_VERSION..."; \
+	curl -sfLo /tmp/git-chglog.tar.gz "https://github.com/git-chglog/git-chglog/releases/download/$$CHGLOG_VERSION/git-chglog_$${CHGLOG_VERSION#v}_linux_amd64.tar.gz"; \
+	mkdir -p /tmp/chglog && tar -xzf /tmp/git-chglog.tar.gz -C /tmp/chglog; \
+	cp /tmp/chglog/git-chglog ~/dotfiles/bin; \
+	chmod +x ~/dotfiles/bin/git-chglog; \
+	rm -rf /tmp/chglog /tmp/git-chglog.tar.gz; \
+	echo "Installed ~/dotfiles/bin/git-chglog"
+
+# Release: regen CHANGELOG, commit it, tag vYYYYMMDD, push. Refuses on a
+# dirty tree; one release per day (existing same-day tag aborts loudly).
+release: install-chglog
+	@test -z "$$(git status --porcelain)" || { echo "REFUSING: working tree not clean — commit first"; git status --short; exit 1; }
+	@~/dotfiles/bin/git-chglog -o CHANGELOG.md
+	@if git diff --quiet -- CHANGELOG.md; then echo "CHANGELOG.md unchanged"; else git add CHANGELOG.md && git commit -m "docs(release) regenerate CHANGELOG"; fi
+	@TAG="v$$(date +%Y%m%d)"; \
+	if git rev-parse -q --verify "refs/tags/$$TAG" >/dev/null; then \
+		echo "REFUSING: tag $$TAG already exists — one release per day"; exit 1; \
+	fi; \
+	git tag "$$TAG" && git push origin master && git push origin "$$TAG" && echo "Released $$TAG"
 
 ### RETIRING
 
