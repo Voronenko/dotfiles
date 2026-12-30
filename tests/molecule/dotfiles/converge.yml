@@ -62,12 +62,14 @@
     # above restores the host gitconfig). Tracked gitconfig rewrites ALL
     # GitHub https→SSH, which a keyless VM cannot do — without this,
     # init.sh's own oh-my-zsh clone and every git-clone make target die
-    # with "Permission denied (publickey)". Runs BEFORE and AFTER init.sh:
-    # before covers re-runs (symlink already exists), after covers fresh
-    # VMs where ~/.gitconfig doesn't exist until init.sh creates it.
+    # with "Permission denied (publickey)". The pre-init pass edits the
+    # CLONED FILE, not the global config: a fresh VM has no ~/.gitconfig
+    # until init.sh symlinks it, so --global there was a silent no-op and
+    # the oh-my-zsh clone ran with the rewrite still active. The post-init
+    # pass below still covers re-runs (symlink already exists).
     - name: Neutralize https-to-ssh git rewrite (keyless VM, pre-init)
       ansible.builtin.command:
-        cmd: git config --global --unset-all 'url.git@github.com:.insteadOf'
+        cmd: git config --file ~/dotfiles/gitconfig --unset-all 'url.git@github.com:.insteadOf'
       failed_when: false
       changed_when: true
 

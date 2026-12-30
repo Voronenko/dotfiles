@@ -65,12 +65,6 @@ zsh-fix-oh-my-zsh:
 zsh-fzf-repo:
 	rm -rf ~/.fzf
 	git clone --depth 1 https://github.com/junegunn/fzf.git ~/.fzf
-
-install-fzf:
-	curl -sLo /tmp/fzf.tar.gz https://github.com/junegunn/fzf/releases/download/v$(shell curl -s $(GH_CURL) https://api.github.com/repos/junegunn/fzf/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)/fzf-$(shell curl -s $(GH_CURL) https://api.github.com/repos/junegunn/fzf/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -c 2-)-linux_amd64.tar.gz
-	tar -xvzf /tmp/fzf.tar.gz -C /tmp
-	mv /tmp/fzf $(HOME)/dotfiles/bin
-	chmod +x $(HOME)/dotfiles/bin/fzf
 # /ZSH
 
 install-github-mcp-server:
@@ -308,11 +302,19 @@ install-console-prettytyping:
 	curl -sLo ~/dotfiles/bin/prettyping https://raw.githubusercontent.com/denilsonsa/prettyping/master/prettyping
 	chmod +x ~/dotfiles/bin/prettyping
 
-# https://github.com/junegunn/fzf
+# https://github.com/junegunn/fzf — latest release into ~/dotfiles/bin.
+# Single fzf everywhere: the zsh ctrl-R widget (helpers/fzf-key-bindings.zsh)
+# uses modern flags (--walker, --scheme=history) an old pinned binary rejects.
 install-console-fzf:
-	curl -sLo /tmp/fzf.tar.gz https://github.com/junegunn/fzf/releases/download/0.24.4/fzf-0.24.4-linux_amd64.tar.gz
-	tar -xvzf /tmp/fzf.tar.gz -C /tmp
-	cp /tmp/fzf ~/dotfiles/bin
+	@set -euo pipefail; \
+	FZF_VERSION=$$(curl -s $(GH_CURL) https://api.github.com/repos/junegunn/fzf/releases/latest | grep '"tag_name":' | sed -E 's/.*"tag_name": *"([^"]+)".*/\1/'); \
+	FZF_ASSET=$${FZF_VERSION#v}; \
+	echo "Downloading fzf version $$FZF_VERSION..."; \
+	curl -sLo /tmp/fzf.tar.gz "https://github.com/junegunn/fzf/releases/download/$$FZF_VERSION/fzf-$$FZF_ASSET-linux_amd64.tar.gz"; \
+	tar -xzf /tmp/fzf.tar.gz -C /tmp; \
+	cp /tmp/fzf ~/dotfiles/bin; \
+	chmod +x ~/dotfiles/bin/fzf; \
+	rm -f /tmp/fzf.tar.gz; \
 	echo "Consider running make zsh-fzf to install zsh shell integration"
 
 # WTF is a personal information dashboard for your terminal, developed for those who spend most of their day in the command line.
@@ -503,10 +505,12 @@ install-console-httpie-xh:
 # tasks running tool
 install-console-task:
 	@echo "Fetching latest version for go-task..."
-	@VERSION=$$(curl -s $(GH_CURL) https://api.github.com/repos/go-task/task/releases/latest | grep '"tag_name":' | sed -E 's/.*"tag_name": *"([^"]+)".*/\1/' | cut -d 'v' -f 2); \
+	@set -euo pipefail; \
+	VERSION=$$(curl -sf $(GH_CURL) https://api.github.com/repos/go-task/task/releases/latest | grep '"tag_name":' | sed -E 's/.*"tag_name": *"([^"]+)".*/\1/' | cut -d 'v' -f 2); \
+	[ -n "$$VERSION" ] || { echo "Empty version (GitHub API rate limit?)"; exit 1; }; \
 	echo "Latest release version: $$VERSION"; echo "Downloading task binary and completions..."; \
 	mkdir -p /tmp/task; \
-	curl -sLo /tmp/task.tar.gz https://github.com/go-task/task/releases/download/$$VERSION/task_linux_amd64.tar.gz; \
+	curl -sfLo /tmp/task.tar.gz https://github.com/go-task/task/releases/download/$$VERSION/task_linux_amd64.tar.gz; \
 	tar -xvzf /tmp/task.tar.gz -C /tmp/task; \
 	echo "Installing task binary..."; \
 	mv /tmp/task/task ~/dotfiles/bin/task; \
@@ -1540,6 +1544,9 @@ install-misc-cadvisor:
 # https://github.com/CoatiSoftware/Sourcetrail
 install-db-postgres-pgcli:
 	pipx install --force pgcli
+	# Ubuntu 24.04: pgcli's psycopg gets no usable libpq — inject the
+	# binary wheel or pgcli dies with "no pq wrapper available".
+	pipx inject pgcli psycopg-binary
 	echo "Usage: pgcli DBURI"
 
 install-db-mysql-mycli:
@@ -1951,6 +1958,23 @@ molecule-dotfiles-login:
 # then every install-* target enumerated from this Makefile. Long run.
 molecule-dotfiles-all:
 	$(MOL_LOCK) bash -c 'cd tests && DOTFILES_ALL_INSTALLS=1 poetry run molecule converge -s dotfiles && poetry run molecule verify -s dotfiles'
+
+# bootstrap.sh full end-to-end: fresh-box flow via real GitHub clone,
+# config linking, rm -rf ~/dotfiles, re-entry, symlink validation.
+molecule-bootstrapfull:
+	$(MOL_LOCK) bash -c 'cd tests && poetry run molecule converge -s bootstrapfull && poetry run molecule verify -s bootstrapfull'
+
+molecule-bootstrapfull-converge:
+	$(MOL_LOCK) bash -c 'cd tests && poetry run molecule converge -s bootstrapfull'
+
+molecule-bootstrapfull-verify:
+	$(MOL_LOCK) bash -c 'cd tests && poetry run molecule verify -s bootstrapfull'
+
+molecule-bootstrapfull-destroy:
+	$(MOL_LOCK) bash -c 'cd tests && poetry run molecule destroy -s bootstrapfull'
+
+molecule-bootstrapfull-login:
+	$(MOL_LOCK) bash -c 'cd tests && poetry run molecule login -s bootstrapfull'
 
 ### RETIRING
 

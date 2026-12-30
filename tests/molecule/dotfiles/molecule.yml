@@ -44,6 +44,10 @@ provisioner:
       allow_world_readable_tmpfiles: true
       callback_whitelist: profile_roles,profile_tasks,timer
       ansible_python_interpreter: /usr/bin/python3
+    ssh_connection:
+      # See molecule/bootstrapfull/molecule.yml: ansible-core >= 2.18's
+      # pty-by-default SIGTTOU-stops any tty access in the make loop.
+      use_pty: false
   playbooks:
     prepare: prepare.yml
     converge: converge.yml

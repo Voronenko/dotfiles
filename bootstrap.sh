@@ -32,8 +32,10 @@ ensure_ssh_key() {
         print_grn "Public key contents:"
         cat ~/.ssh/id_ed25519.pub
         print_grn "Add this key to GitHub: https://github.com/settings/keys"
-        print_grn "Press Enter to continue or Ctrl+C to abort..."
-        read
+        if [ -t 0 ]; then
+            print_grn "Press Enter to continue or Ctrl+C to abort..."
+            read
+        fi
     fi
 }
 
@@ -134,11 +136,11 @@ eval "$(ssh-agent)"
 fi
 
 if [ "$1" == "simple" ] || [ "$1" == "docker" ]; then
-  git clone https://github.com/Voronenko/dotfiles.git
+  [ -d dotfiles ] || git clone https://github.com/Voronenko/dotfiles.git
 else
-  git clone https://github.com/Voronenko/dotfiles.git
+  [ -d dotfiles ] || git clone https://github.com/Voronenko/dotfiles.git
   ensure_ssh_key
-  cd dotfiles && git remote set-url origin git@github.com:Voronenko/dotfiles.git && cd ~
+  [ -d dotfiles ] && (cd dotfiles && git remote set-url origin git@github.com:Voronenko/dotfiles.git)
 fi
 
 if [ "$1" == "simple" ]; then
@@ -147,9 +149,16 @@ fi
 
 
 if [ "$1" == "full" ]; then
-  git clone https://github.com/Voronenko/ansible-developer_recipes.git
+  [ -d ansible-developer_recipes ] || git clone https://github.com/Voronenko/ansible-developer_recipes.git
   ensure_ssh_key
-  cd ansible-developer_recipes && git remote set-url origin git@github.com:Voronenko/ansible-developer_recipes.git && cd ~
+  [ -d ansible-developer_recipes ] && (cd ansible-developer_recipes && git remote set-url origin git@github.com:Voronenko/ansible-developer_recipes.git)
+fi
+
+# Unattended mode (molecule/CI, keyless boxes): neutralize the tracked
+# gitconfig's https→ssh rewrite in the cloned file itself, so the symlink
+# init.sh creates is already clean. Real boxes are untouched.
+if [ "${DOTFILES_UNATTENDED:-}" == "1" ]; then
+  git config --file ~/dotfiles/gitconfig --unset-all 'url.git@github.com:.insteadOf' || true
 fi
 
 cd dotfiles
@@ -165,7 +174,7 @@ if [ "$1" == "simple" ] || [ "$1" == "docker" ] ; then
 else
   ./init.sh
   cd ~/dotfiles && make swiss-knife
-  cd ~/dotfiles && make zsh-fzf zsh-kubetail
+  cd ~/dotfiles && make zsh-fzf zsh-kubetail zsh-alias-tips
   cd ~/dotfiles && make install-console-fd install-console-fzf
   cd ~/dotfiles && make install-console-lazysuite
   print_grn "Consider: setup machine with ansible-developer_recipes"

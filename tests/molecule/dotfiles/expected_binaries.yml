@@ -9,12 +9,14 @@ dotfiles_expected_binaries:
   - {name: fzf-repo, path: "/home/{{ ansible_user }}/.fzf", target: swiss-fzf}
   - {name: zsh-fzf-plugin, path: "/home/{{ ansible_user }}/.oh-my-zsh/custom/plugins/fzf", target: swiss-fzf}
   # swiss-console
-  - {name: bat, path: /usr/bin/batcat, target: swiss-console, version_cmd: "batcat --version"}
+  - {name: bat, path: /usr/bin/bat, target: swiss-console, version_cmd: "bat --version"}
   - {name: prettyping, path: "/home/{{ ansible_user }}/dotfiles/bin/prettyping", target: swiss-console}
-  - {name: diff-so-fancy, path: "/home/{{ ansible_user }}/dotfiles/bin/diff-so-fancy", target: swiss-console, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/diff-so-fancy --version"}
+  # diff-so-fancy has no clean headless --version (prints to stderr, rc 255) — presence only
+  - {name: diff-so-fancy, path: "/home/{{ ansible_user }}/dotfiles/bin/diff-so-fancy", target: swiss-console}
   - {name: fd, path: "/home/{{ ansible_user }}/dotfiles/bin/fd", target: swiss-console, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/fd --version"}
   - {name: ast-grep, path: "/home/{{ ansible_user }}/dotfiles/bin/ast-grep", target: swiss-console, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/ast-grep --version"}
-  - {name: sg, path: "/home/{{ ansible_user }}/dotfiles/bin/sg", target: swiss-console, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/sg --version"}
+  # sg is a deprecated wrapper that errors headless — presence only
+  - {name: sg, path: "/home/{{ ansible_user }}/dotfiles/bin/sg", target: swiss-console}
   - {name: rg, path: "/home/{{ ansible_user }}/dotfiles/bin/rg", target: swiss-console, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/rg --version"}
   - {name: tgrep, path: "/home/{{ ansible_user }}/dotfiles/bin/tgrep", target: swiss-console}
   - {name: ncdu, path: /usr/bin/ncdu, target: swiss-console, version_cmd: "ncdu --version"}
@@ -44,11 +46,11 @@ dotfiles_expected_binaries:
   - {name: helm, path: "/home/{{ ansible_user }}/dotfiles/bin/helm", target: swiss-k8s, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/helm version"}
   - {name: kapitan, path: "/home/{{ ansible_user }}/dotfiles/bin/kapitan", target: swiss-k8s}
   - {name: kubectl, path: /usr/local/bin/kubectl, target: swiss-k8s, version_cmd: "kubectl version --client"}
-  - {name: kubefwd, path: /usr/bin/kubefwd, target: swiss-k8s}
+  - {name: kubefwd, path: /usr/local/bin/kubefwd, target: swiss-k8s}
   - {name: popeye, path: "/home/{{ ansible_user }}/dotfiles/bin/popeye", target: swiss-k8s, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/popeye --version"}
   - {name: polaris, path: "/home/{{ ansible_user }}/dotfiles/bin/polaris", target: swiss-k8s, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/polaris --version"}
   - {name: kubespy, path: "/home/{{ ansible_user }}/dotfiles/bin/kubespy", target: swiss-k8s, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/kubespy version"}
-  - {name: krew, path: "/home/{{ ansible_user }}/.krew/bin/krew", target: swiss-k8s, version_cmd: "/home/{{ ansible_user }}/.krew/bin/krew version"}
+  - {name: krew, path: "/home/{{ ansible_user }}/.krew/bin/kubectl-krew", target: swiss-k8s, version_cmd: "/home/{{ ansible_user }}/.krew/bin/kubectl-krew version"}
   # swiss-aws
   - {name: aws-key-importer, path: "/home/{{ ansible_user }}/dotfiles/bin/aws-key-importer", target: swiss-aws}
   - {name: myaws, path: "/home/{{ ansible_user }}/dotfiles/bin/myaws", target: swiss-aws}
@@ -67,8 +69,8 @@ dotfiles_expected_binaries:
   - {name: crane, path: "/home/{{ ansible_user }}/dotfiles/bin/crane", target: install-devops-crane, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/crane version"}
   - {name: skopeo, path: /usr/bin/skopeo, target: install-devops-skopeo, version_cmd: "skopeo --version"}
   # scanners
-  - {name: syft, path: "/home/{{ ansible_user }}/dotfiles/bin/syft", target: install-docker-scanner-syft, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/syft --version"}
-  - {name: grype, path: "/home/{{ ansible_user }}/dotfiles/bin/grype", target: install-docker-scanner-grype, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/grype --version"}
+  - {name: syft, path: "/home/{{ ansible_user }}/dotfiles/bin/syft", target: install-docker-scanner-syft, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/syft version"}
+  - {name: grype, path: "/home/{{ ansible_user }}/dotfiles/bin/grype", target: install-docker-scanner-grype, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/grype version"}
   # remaining curated extras
   - {name: hx, path: "/home/{{ ansible_user }}/dotfiles/bin/hx", target: install-console-helix, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/hx --version"}
   - {name: just, path: "/home/{{ ansible_user }}/dotfiles/bin/just", target: install-console-just, version_cmd: "/home/{{ ansible_user }}/dotfiles/bin/just --version"}

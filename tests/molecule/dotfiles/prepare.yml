@@ -54,6 +54,17 @@
         - apt-daily-upgrade.timer
       failed_when: false
 
+    # See molecule/bootstrapfull/prepare.yml for the full story: sudo
+    # use_pty + ansible-core >= 2.18's pty-by-default SIGTTOU-stops every
+    # sudo-apt step (init.sh, make targets) until the timeout kills it.
+    - name: Disable sudo use_pty on the test VM
+      ansible.builtin.copy:
+        content: "Defaults !use_pty\n"
+        dest: /etc/sudoers.d/99-molecule-no-use-pty
+        mode: "0440"
+        validate: /usr/sbin/visudo -cf %s
+      become: true
+
 - name: Prepare user-level toolchains
   hosts: all
   become: false
