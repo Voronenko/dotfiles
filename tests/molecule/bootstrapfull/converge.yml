@@ -1,0 +1,110 @@
+---
+# The disaster drill: run the repo's real entry point on a fresh box,
+# link every config the repo ships, delete ~/dotfiles out from under the
+# machine, run the entry point again — then verify.yml proves all
+# symlinks resolve. Only bootstrap.sh itself is taken from the working
+# copy; everything else flows through the real GitHub clone.
+- name: Converge — bootstrap.sh full, twice, with an rm -rf in between
+  hosts: all
+  become: false
+  vars:
+    repo_root: "{{ playbook_dir }}/../../../"
+  tasks:
+    - name: Wait for cloud-init to settle on freshly created boxes
+      ansible.builtin.shell: timeout 300 cloud-init status --wait || true
+      changed_when: false
+      failed_when: false
+
+    - name: Copy working-copy bootstrap.sh to the guest
+      ansible.builtin.copy:
+        src: "{{ repo_root }}/bootstrap.sh"
+        dest: "~/bootstrap.sh"
+        mode: "0755"
+
+    # Keyless box: bootstrap must neutralize the tracked gitconfig's
+    # https→ssh rewrite itself via DOTFILES_UNATTENDED (it edits the cloned
+    # file before init.sh symlinks it, so init.sh's own oh-my-zsh clone
+    # and the make phase both stay on https).
+    - name: Bootstrap run one (full, unattended)
+      # shell (not command) so the < /dev/null redirect really parses —
+      # command would pass it as literal argv (seen in the 2026-12-30 hang).
+      ansible.builtin.shell:
+        cmd: "timeout -k 30 3000 bash ~/bootstrap.sh full < /dev/null"
+        chdir: "~"
+        executable: /bin/bash
+      environment:
+        DOTFILES_UNATTENDED: "1"
+        DEBIAN_FRONTEND: noninteractive
+      timeout: 3300
+      changed_when: true
+
+    # --- Link every config the repo ships, using the repo's own ---
+    # --- mechanisms first; bare file links only where none exists ---
+
+    - name: Ensure parent dirs for config links
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - "~/.config/kitty"
+        - "~/.config/zed"
+        - "~/.config/zellij"
+        - "~/.config/lazydocker"
+        - "~/.config/lazycli"
+        - "~/.config/VSCodium/User"
+        - "~/.config/Antigravity/User"
+
+    - name: Link configs via the repo's own make targets
+      ansible.builtin.command:
+        cmd: "{{ item }}"
+        chdir: "~/dotfiles"
+      loop:
+        - make -C config/kitty link-kitty-conf
+        - make -C config/zed link-zed-settings
+        - make -C config/codium link
+        - make -C config/antigravity link
+        - make install-k8s-kubie
+      changed_when: true
+
+    - name: Link configs with no repo mechanism (mirrors the real box)
+      ansible.builtin.file:
+        src: "{{ ansible_user_dir }}/dotfiles/config/{{ item.src }}"
+        dest: "{{ ansible_user_dir }}/{{ item.dest }}"
+        state: link
+      loop:
+        - {src: zellij/config.kdl, dest: .config/zellij/config.kdl}
+        - {src: zellij/zellij_bookmarks.yaml, dest: .config/zellij/.zellij_bookmarks.yaml}
+        - {src: lazydocker/config.yml, dest: .config/lazydocker/config.yml}
+        - {src: lazycli/config.yml, dest: .config/lazycli/config.yml}
+
+    # --- The accident ---
+
+    - name: Remove ~/dotfiles entirely
+      ansible.builtin.file:
+        path: "~/dotfiles"
+        state: absent
+
+    - name: Sanity — dotfiles is really gone
+      ansible.builtin.stat:
+        path: "~/dotfiles"
+      register: dotfiles_after_rm
+
+    - name: Assert dotfiles gone before re-entry
+      ansible.builtin.assert:
+        that:
+          - not dotfiles_after_rm.stat.exists
+        fail_msg: "~/dotfiles still exists after removal — drill invalid"
+
+    # --- Re-entry: bootstrap must rebuild everything from scratch ---
+
+    - name: Bootstrap run two — re-entry after rm -rf (full, unattended)
+      ansible.builtin.shell:
+        cmd: "timeout -k 30 3000 bash ~/bootstrap.sh full < /dev/null"
+        chdir: "~"
+        executable: /bin/bash
+      environment:
+        DOTFILES_UNATTENDED: "1"
+        DEBIAN_FRONTEND: noninteractive
+      timeout: 3300
+      changed_when: true

@@ -1,0 +1,75 @@
+---
+# Verifies the make-target phase: each expected binary exists (and smoke
+# versions where safe), filtered by the same DOTFILES_TARGET_FILTER that
+# filtered converge. Plus the oh-my-zsh core checks — the 2026-12-30
+# incident proved a dangling ~/.oh-my-zsh can hide behind passing
+# binaries, so the suite must never trust those alone.
+- name: Verify — expected binaries present, oh-my-zsh alive
+  hosts: all
+  become: false
+  vars_files:
+    - expected_binaries.yml
+    - make_targets.yml
+  tasks:
+    - name: Select binaries matching the converge target filter
+      ansible.builtin.set_fact:
+        checked_binaries: "{{ dotfiles_expected_binaries
+          if dotfiles_target_filter | length == 0
+          else dotfiles_expected_binaries
+          | selectattr('target', 'in', dotfiles_target_filter) | list }}"
+
+    - name: Stat each expected binary
+      ansible.builtin.stat:
+        path: "{{ item.path }}"
+      loop: "{{ checked_binaries }}"
+      loop_control:
+        label: "{{ item.name }} -> {{ item.path }}"
+      register: expected_bins
+
+    - name: Assert all selected binaries exist
+      ansible.builtin.assert:
+        that:
+          - expected_bins.results | map(attribute='stat.exists') | select('equalto', false) | list | length == 0
+        fail_msg: >-
+          Missing binaries: {{ checked_binaries
+          | zip(expected_bins.results)
+          | selectattr('1.stat.exists', 'equalto', false)
+          | map(attribute='0.name') | list }}
+        success_msg: "{{ checked_binaries | length }} binaries OK"
+
+    - name: Smoke-test version commands where defined
+      ansible.builtin.command:
+        cmd: "{{ item.version_cmd }}"
+      changed_when: false
+      loop: "{{ checked_binaries | selectattr('version_cmd', 'defined') | list }}"
+      loop_control:
+        label: "{{ item.version_cmd }}"
+
+    - name: Check oh-my-zsh is a real clone with an entrypoint
+      ansible.builtin.stat:
+        path: "{{ ansible_user_dir }}/dotfiles/oh-my-zsh/{{ item }}"
+      loop:
+        - oh-my-zsh.sh
+        - .git
+      register: omz_core
+
+    - name: Assert oh-my-zsh core intact
+      ansible.builtin.assert:
+        that:
+          - omz_core.results | map(attribute='stat.exists') | select('equalto', false) | list | length == 0
+        fail_msg: "oh-my-zsh missing or not a git clone (the silent dangling-symlink failure mode)"
+
+    - name: Load interactive zsh and resolve git_prompt_info
+      ansible.builtin.command:
+        cmd: zsh -ic 'whence -w git_prompt_info'
+      environment:
+        TERM: dumb
+      changed_when: false
+      register: prompt_probe
+
+    - name: Assert git_prompt_info is a loaded function
+      ansible.builtin.assert:
+        that:
+          - prompt_probe.rc == 0
+          - "'function' in prompt_probe.stdout"
+        fail_msg: "zshrc broken: git_prompt_info not loaded"

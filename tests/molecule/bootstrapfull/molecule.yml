@@ -1,0 +1,58 @@
+# Disaster-reentry test for the repo's real entry point: bootstrap.sh full.
+# Runs it twice — second time after deleting ~/dotfiles — and verifies every
+# symlink (init.sh's home links + repo config links) survives valid.
+role_name_check: 2
+dependency:
+  name: galaxy
+driver:
+  name: vagrant
+  provider:
+    name: libvirt
+  provision: false
+  cachier: machine
+  parallel: false
+  default_box: 'cloud-image/ubuntu-24.04'
+platforms:
+  # Unique domain name: the default libvirt network is shared with other
+  # projects' VMs — avoid collisions with the dotfiles2404 scenario.
+  - name: dotfilesboot2404
+    box: cloud-image/ubuntu-24.04
+    memory: 8192
+    cpus: 4
+    provider_options:
+      machine_virtual_size: 60
+      disk_bus: virtio
+      nic_model_type: virtio
+      management_network_name: vagrant-libvirt
+      management_network_address: 192.168.121.0/24
+      graphics_type: spice
+      video_type: virtio
+    interfaces:
+      - network_name: private_network
+        type: dhcp
+        auto_config: true
+
+provisioner:
+  name: ansible
+  log: true
+  scenario:
+    name: bootstrapfull
+  config_options:
+    defaults:
+      allow_world_readable_tmpfiles: true
+      callback_whitelist: profile_roles,profile_tasks,timer
+      ansible_python_interpreter: /usr/bin/python3
+    ssh_connection:
+      # ansible-core >= 2.18 requests a pty and keeps the command in a
+      # background process group of it — every terminal access inside
+      # bootstrap (sudo apt, git prompts) then gets SIGTTOU-stopped
+      # forever. No pty, no tty signals. See prepare.yml's use_pty note.
+      use_pty: false
+  playbooks:
+    prepare: prepare.yml
+    converge: converge.yml
+    verify: verify.yml
+  lint:
+    name: ansible-lint
+verifier:
+  name: ansible

@@ -1,0 +1,136 @@
+---
+# Proves the disaster drill healed: every expected symlink is a symlink
+# AND resolves, oh-my-zsh is a live clone whose prompt helpers load, and
+# the binaries bootstrap.sh's make phase produces are in place.
+- name: Verify — symlinks valid, oh-my-zsh alive, binaries present
+  hosts: all
+  become: false
+  vars_files:
+    - expected_links.yml
+  vars:
+    bootstrap_omz_plugins:
+      - kubetail
+      - alias-tips
+      - fzf
+      - fzf-zsh
+    # Outputs of the make phase bootstrap.sh full runs on its own.
+    bootstrap_bins:
+      - {path: "{{ ansible_user_dir }}/.fzf"}
+      - {path: "{{ ansible_user_dir }}/dotfiles/bin/fzf"}
+      - {path: "{{ ansible_user_dir }}/dotfiles/bin/fd"}
+      - {path: "{{ ansible_user_dir }}/dotfiles/bin/diff-so-fancy"}
+      - {path: "{{ ansible_user_dir }}/dotfiles/bin/prettyping"}
+      - {path: "{{ ansible_user_dir }}/dotfiles/bin/rg"}
+      - {path: "{{ ansible_user_dir }}/dotfiles/bin/yq"}
+      - {path: "{{ ansible_user_dir }}/dotfiles/bin/direnv"}
+      - {path: "{{ ansible_user_dir }}/dotfiles/bin/ngrok"}
+      - {path: "{{ ansible_user_dir }}/dotfiles/bin/lazygit"}
+      - {path: "{{ ansible_user_dir }}/dotfiles/bin/lazydocker"}
+      - {path: "{{ ansible_user_dir }}/dotfiles/bin/lazycli"}
+      - {path: "{{ ansible_user_dir }}/dotfiles/bin/lazynpm"}
+      - {path: /usr/bin/bat}
+      - {path: "{{ ansible_user_dir }}/.kube/kubie.yaml"}
+      - {path: "{{ ansible_user_dir }}/.fonts/fontawesome-regular.ttf"}
+      - {path: "{{ ansible_user_dir }}/.fonts/SourceCodeVariable-Roman.ttf"}
+  tasks:
+    - name: Stat each expected link without following it
+      ansible.builtin.stat:
+        path: "{{ item.link }}"
+        follow: false
+      loop: "{{ dotfiles_expected_links }}"
+      loop_control:
+        label: "{{ item.link }}"
+      register: links_nofollow
+
+    - name: Stat each expected link following it (dangling check)
+      ansible.builtin.stat:
+        path: "{{ item.link }}"
+        follow: true
+      loop: "{{ dotfiles_expected_links }}"
+      loop_control:
+        label: "{{ item.link }}"
+      register: links_follow
+
+    - name: Assert every expected symlink exists, is a symlink, and resolves
+      ansible.builtin.assert:
+        that:
+          - links_nofollow.results[idx].stat.islnk
+          - links_follow.results[idx].stat.exists
+        fail_msg: >-
+          BROKEN: {{ dotfiles_expected_links[idx].link }}
+          (islnk={{ links_nofollow.results[idx].stat.islnk | default(false) }},
+          resolves={{ links_follow.results[idx].stat.exists | default(false) }})
+        success_msg: "{{ dotfiles_expected_links[idx].link }} OK"
+      loop: "{{ range(0, dotfiles_expected_links | length) | list }}"
+      loop_control:
+        label: "{{ dotfiles_expected_links[idx].link }}"
+        loop_var: idx
+
+    - name: Check oh-my-zsh core files
+      ansible.builtin.stat:
+        path: "{{ ansible_user_dir }}/dotfiles/oh-my-zsh/{{ item }}"
+      loop:
+        - oh-my-zsh.sh
+        - .git
+      register: omz_core
+
+    - name: Assert oh-my-zsh is a real clone with an entrypoint
+      ansible.builtin.assert:
+        that:
+          - omz_core.results | map(attribute='stat.exists') | select('equalto', false) | list | length == 0
+        fail_msg: "oh-my-zsh missing or not a git clone (THE incident symptom)"
+
+    - name: Check oh-my-zsh custom plugins restored after re-entry
+      ansible.builtin.stat:
+        path: "{{ ansible_user_dir }}/.oh-my-zsh/custom/plugins/{{ item }}"
+      loop: "{{ bootstrap_omz_plugins }}"
+      register: omz_plugins
+
+    - name: Assert custom plugins present
+      ansible.builtin.assert:
+        that:
+          - omz_plugins.results | map(attribute='stat.exists') | select('equalto', false) | list | length == 0
+        fail_msg: "Missing plugins: {{ bootstrap_omz_plugins | difference(omz_plugins.results | selectattr('stat.exists') | map(attribute='item') | list) }}"
+
+    # The exact real-world incident symptom: git_prompt_info undefined
+    # because oh-my-zsh.sh never sourced.
+    - name: Load interactive zsh and resolve git_prompt_info
+      ansible.builtin.command:
+        cmd: zsh -ic 'whence -w git_prompt_info'
+      environment:
+        TERM: dumb
+      changed_when: false
+      register: prompt_probe
+
+    - name: Assert git_prompt_info is a loaded function
+      ansible.builtin.assert:
+        that:
+          - prompt_probe.rc == 0
+          - "'function' in prompt_probe.stdout"
+        fail_msg: "zshrc broken: git_prompt_info not loaded ({{ prompt_probe.stderr_lines | default([]) | first | default('no stderr') }})"
+
+    - name: Check bootstrap make-phase outputs
+      ansible.builtin.stat:
+        path: "{{ item.path }}"
+      loop: "{{ bootstrap_bins }}"
+      loop_control:
+        label: "{{ item.path }}"
+      register: bins
+
+    - name: Assert bootstrap binaries and fonts present
+      ansible.builtin.assert:
+        that:
+          - bins.results | map(attribute='stat.exists') | select('equalto', false) | list | length == 0
+        fail_msg: >-
+          Missing after bootstrap: {{ bootstrap_bins
+          | zip(bins.results)
+          | selectattr('1.stat.exists', 'equalto', false)
+          | map(attribute='0.path') | list }}
+
+    - name: Smoke-test fzf and fd versions
+      ansible.builtin.command:
+        cmd: "{{ item }}"
+      changed_when: false
+      loop:
+        - "{{ ansible_user_dir }}/dotfiles/bin/fzf --version"
+        - "{{ ansible_user_dir }}/dotfiles/bin/fd --version"

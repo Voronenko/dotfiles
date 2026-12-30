@@ -1,0 +1,57 @@
+---
+# Deliberately minimal: everything else the bootstrap flow needs is
+# installed by bootstrap.sh / init.sh / the make targets they call.
+- name: Prepare system packages for bootstrap.sh
+  hosts: all
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Install python for Ansible
+      ansible.builtin.raw: test -e /usr/bin/python3 || (apt-get update && apt-get install -y python3)
+      changed_when: false
+
+    - name: Gather facts
+      ansible.builtin.setup:
+
+    - name: Update apt cache once
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 86400
+
+    - name: Install shared bootstrap packages
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+        name:
+          - make
+          - git
+          - curl
+          - unzip
+          - fontconfig
+        state: present
+
+    # Fresh cloud images run unattended-upgrades at boot and hold the dpkg
+    # lock for minutes — bootstrap's apt calls then fail or stall.
+    - name: Disable unattended-upgrades and apt timers
+      ansible.builtin.systemd:
+        name: "{{ item }}"
+        state: stopped
+        enabled: false
+      loop:
+        - unattended-upgrades.service
+        - apt-daily.timer
+        - apt-daily-upgrade.timer
+      failed_when: false
+
+    # sudo's default use_pty hands apt its own pty, where apt-get's
+    # foreground claim (TIOCSPGRP) is SIGTTOU-stopped forever — every
+    # sudo-apt step in bootstrap hangs until the guest timeout kills it.
+    # Trigger: ansible-core >= 2.18 gives the shell a pty by default,
+    # pty-on-pty. Without this drop-in the drill cannot run headless.
+    - name: Disable sudo use_pty on the test VM
+      ansible.builtin.copy:
+        content: "Defaults !use_pty\n"
+        dest: /etc/sudoers.d/99-molecule-no-use-pty
+        mode: "0440"
+        validate: /usr/sbin/visudo -cf %s
+      become: true

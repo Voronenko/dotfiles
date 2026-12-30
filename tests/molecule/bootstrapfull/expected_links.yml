@@ -1,0 +1,41 @@
+---
+# Symlink inventory the bootstrap drill must leave valid on the guest.
+# Every entry: link = the symlink, target = where it must resolve.
+# Written absolute via ansible_user_dir so verify.yml stats real paths.
+repo: "{{ ansible_user_dir }}/dotfiles"
+dotfiles_expected_links:
+  # init.sh home links (tracked sources). gtkrc-2.0 intentionally absent:
+  # the repo no longer ships that file.
+  - {link: "{{ ansible_user_dir }}/.bashrc", target: "{{ repo }}/bashrc"}
+  - {link: "{{ ansible_user_dir }}/.condarc", target: "{{ repo }}/condarc"}
+  - {link: "{{ ansible_user_dir }}/.direnvrc", target: "{{ repo }}/direnvrc"}
+  - {link: "{{ ansible_user_dir }}/.editorconfig", target: "{{ repo }}/editorconfig"}
+  - {link: "{{ ansible_user_dir }}/.gemrc", target: "{{ repo }}/gemrc"}
+  - {link: "{{ ansible_user_dir }}/.gitconfig", target: "{{ repo }}/gitconfig"}
+  - {link: "{{ ansible_user_dir }}/.gitignore_global", target: "{{ repo }}/gitignore_global"}
+  - {link: "{{ ansible_user_dir }}/.grcat.mysql", target: "{{ repo }}/grcat.mysql"}
+  - {link: "{{ ansible_user_dir }}/.grcat.pgsql", target: "{{ repo }}/grcat.pgsql"}
+  - {link: "{{ ansible_user_dir }}/.hgrc", target: "{{ repo }}/hgrc"}
+  - {link: "{{ ansible_user_dir }}/.jscsrc", target: "{{ repo }}/jscsrc"}
+  - {link: "{{ ansible_user_dir }}/.jshintrc", target: "{{ repo }}/jshintrc"}
+  - {link: "{{ ansible_user_dir }}/.nanorc", target: "{{ repo }}/nanorc"}
+  - {link: "{{ ansible_user_dir }}/.oh-my-zsh", target: "{{ repo }}/oh-my-zsh"}
+  - {link: "{{ ansible_user_dir }}/.ruby-version", target: "{{ repo }}/ruby-version"}
+  - {link: "{{ ansible_user_dir }}/.screenrc", target: "{{ repo }}/screenrc"}
+  - {link: "{{ ansible_user_dir }}/.selected_editor", target: "{{ repo }}/selected_editor"}
+  - {link: "{{ ansible_user_dir }}/.tmux.conf", target: "{{ repo }}/tmux.conf"}
+  - {link: "{{ ansible_user_dir }}/.tool-versions", target: "{{ repo }}/tool-versions"}
+  - {link: "{{ ansible_user_dir }}/.vimrc", target: "{{ repo }}/vimrc"}
+  - {link: "{{ ansible_user_dir }}/.zshrc", target: "{{ repo }}/zshrc"}
+  # config/ links created via repo make targets + scenario converge
+  - {link: "{{ ansible_user_dir }}/.config/kitty/kitty.conf", target: "{{ repo }}/config/kitty/kitty.conf"}
+  - {link: "{{ ansible_user_dir }}/.config/zed/settings.json", target: "{{ repo }}/config/zed/settings.json"}
+  - {link: "{{ ansible_user_dir }}/.config/zellij/config.kdl", target: "{{ repo }}/config/zellij/config.kdl"}
+  - {link: "{{ ansible_user_dir }}/.config/zellij/.zellij_bookmarks.yaml", target: "{{ repo }}/config/zellij/zellij_bookmarks.yaml"}
+  - {link: "{{ ansible_user_dir }}/.config/lazydocker/config.yml", target: "{{ repo }}/config/lazydocker/config.yml"}
+  - {link: "{{ ansible_user_dir }}/.config/lazycli/config.yml", target: "{{ repo }}/config/lazycli/config.yml"}
+  - {link: "{{ ansible_user_dir }}/.kube/kubie.yaml", target: "{{ repo }}/config/kubie/kubie.yaml"}
+  - {link: "{{ ansible_user_dir }}/.config/VSCodium/User/settings.json", target: "{{ repo }}/code/settings.json"}
+  - {link: "{{ ansible_user_dir }}/.config/VSCodium/User/keybindings.json", target: "{{ repo }}/code/keybindings.json"}
+  - {link: "{{ ansible_user_dir }}/.config/Antigravity/User/settings.json", target: "{{ repo }}/code/settings.json"}
+  - {link: "{{ ansible_user_dir }}/.config/Antigravity/User/keybindings.json", target: "{{ repo }}/code/keybindings.json"}
