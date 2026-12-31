@@ -8,6 +8,7 @@
 	excludesfile = /home/slavko/.gitignore_global
 [alias]
 	pcd-root = "!echo cd \"$(git rev-parse --show-toplevel)\""
+	snap = clone --depth 1
 	ls = log --pretty=format:"%C(yellow)%h%Cred%d\\ %Creset%s%Cblue\\ [%cn]" --decorate
 	ll = log --pretty=format:"%C(yellow)%h%Cred%d\\ %Creset%s%Cblue\\ [%cn]" --decorate --numstat
 	lnc = log --pretty=format:"%h\\ %s\\ [%cn]"

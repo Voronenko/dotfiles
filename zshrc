@@ -81,34 +81,12 @@ if [[ -d /mnt/c/Windows/ ]]; then
 ZSH_DISABLE_COMPFIX=true
 fi
 
-# notifications
-bgnotify_threshold=4  ## set your own notification threshold
-
-function notify_formatted {
-  ## $1=exit_status, $2=command, $3=elapsed_time
-  [ $1 -eq 0 ] && title="Completed" || title="Failure"
-  bgnotify "$title -- after $3 s" "$2";
-}
-
 # Which plugins would you like to load? (plugins can be found in ~/.oh-my-zsh/plugins/*)
 # Custom plugins may be added to ~/.oh-my-zsh/custom/plugins/
 # Example format: plugins=(rails git textmate ruby lighthouse)
-plugins=(composer docker-compose kubectl kubetail fzf-zsh bgnotify alias-tips pipenv)
+plugins=(composer docker-compose kubectl kubetail fzf-zsh alias-tips pipenv)
 
 source $ZSH/oh-my-zsh.sh
-
-# bgnotify: on Wayland/XWayland the default appid probe returns a random
-# value (no sway/niri/i3), so the "terminal is active" check never matches and
-# bgnotify fires even while you stay in the same terminal. Prefer xprop when a
-# DISPLAY is available so the active-window id is stable.
-function bgnotify_appid {
-  if [[ -n "${DISPLAY:-}" ]] && (( ${+commands[xprop]} )); then
-    xprop -root _NET_ACTIVE_WINDOW 2>/dev/null | cut -d' ' -f5
-  else
-    echo "$EPOCHSECONDS"
-  fi
-}
-bgnotify_termid="$(bgnotify_appid)"
 
 #if type "kubectll" > /dev/null; then # TODO: if kubectl is absent skip
 source ${HOME}/dotfiles/bin/kube-ps1.sh
@@ -1081,6 +1059,14 @@ fi
 
 alias timestamp="date +%s%3N|pbcopy && pbpaste"
 
+# notifications (custom bgnotify fork with COSMIC Wayland + Zellij focus + bin/bell)
+if [[ -f "$HOME/dotfiles/helpers/dotfiles_bgnotify.plugin.zsh" ]]; then
+  bgnotify_threshold=4
+  bgnotify_bell=true
+  bgnotify_blacklist_regex='^[[:space:]]*((sudo([[:space:]]+-[uUgG][[:space:]]+[^[:space:]]+)*|env|command)[[:space:]]+(-[A-Za-z]+[[:space:]]+)*)*((sudoedit|sudo[[:space:]]+(-[A-Za-z]+[[:space:]]+)*-e|nano|vi|vim|nvim|emacs|pico|mcedit|less|more|man|info|htop|top|btop|iotop|iftop|nvtop|watch|ssh|mosh|telnet|tmux|screen|zellij|fzf|lazygit|lazydocker|lazycli|lazynpm|tig|mc|ranger|yazi|ncdu|lnav|psql|mysql|sqlite3)|git[[:space:]]+(commit|rebase|diff|log|show|add[[:space:]]+-p))([[:space:]]|$)'
+  source "$HOME/dotfiles/helpers/dotfiles_bgnotify.plugin.zsh"
+fi
+
 # Anything locally specific?
 if [[ -f ${HOME}/.zshrc.local ]]; then source ${HOME}/.zshrc.local; fi
 
@@ -1108,21 +1094,3 @@ if [[ -n "${KITTY_WINDOW_ID:-}" ]]; then
         echo "main" > "$KITTY_TMUX_SHIM_STATE/sessions"
     fi
 fi
-
-# Done-bell: play a sound when a foreground command ran >= ZSH_DONE_BELL_SECS
-# (default 10). Needed because zellij swallows the terminal BEL (verified on
-# 0.46.1: BEL is never forwarded to the host terminal), so kitty's
-# enable_audio_bell cannot fire from inside zellij. Visual cue is separate:
-# zellij visual_bell (frame flash + [!]) is on by default.
-zmodload zsh/datetime 2>/dev/null
-typeset -g _done_bell_start
-_done_bell_preexec() { _done_bell_start=$EPOCHSECONDS }
-_done_bell_precmd() {
-    [[ -n "${_done_bell_start:-}" ]] || return 0
-    local d=$(( EPOCHSECONDS - _done_bell_start ))
-    unset _done_bell_start
-    (( d >= ${ZSH_DONE_BELL_SECS:-10} )) && \
-        paplay /usr/share/sounds/freedesktop/stereo/complete.oga 2>/dev/null &!
-}
-add-zsh-hook preexec _done_bell_preexec
-add-zsh-hook precmd _done_bell_precmd
